@@ -19,4 +19,4 @@ Core.lua
 Settings.lua
 Marks.lua
 Troubleshooting.lua
-IconSheet.lua
+Preview.lua

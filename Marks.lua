@@ -12,6 +12,7 @@ local PORTRAIT_SIZE = 9
 -- The gear sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
+local PORTRAIT_LEVEL = 10
 local CORNER_Y = 1 -- 1 sits above the center. A bottom-left build to compare lives on its own branch.
 -- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
 local PREBUILT, PER_FRAME = 20, 4
@@ -25,19 +26,62 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 	mark:SetParent(holder)
 end)
 
--- The working build's icon preview (IconSheet.lua) sets ns.preview to try other art on live plates.
-local function Skin(icon)
-	if ns.preview then return ns.preview.Apply(icon) end
-	icon:SetDesaturated(false)
-	icon:SetVertexColor(1, 1, 1)
-	icon:SetTexture(GEAR)
+-- A white alpha circle Blizzard uses as a round mask (Blizzard_ObjectiveTracker, CircleMask).
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- The stroke is the fill's color darkened, like the plate's level box border.
+local STROKE_SHADE = 0.45
+-- Vertex offsets per shape, as fractions of the side (UPPER_LEFT 1, LOWER_LEFT 2, UPPER_RIGHT 3, LOWER_RIGHT 4).
+local CORNERS = {
+	diamond = { { 1, 0.5, 0 }, { 2, 0, 0.5 }, { 3, 0, -0.5 }, { 4, -0.5, 0 } },
+	triangle = { { 1, 0.5, 0 }, { 3, -0.5, 0 } },
+}
+
+local function Shape(texture, shape, side)
+	for vertex = 1, 4 do texture:SetVertexOffset(vertex, 0, 0) end
+	if shape == "circle" then
+		texture:SetTexture(CIRCLE)
+	else
+		texture:SetColorTexture(1, 1, 1)
+	end
+	for _, corner in ipairs(CORNERS[shape] or {}) do
+		texture:SetVertexOffset(corner[1], corner[2] * side, corner[3] * side)
+	end
+end
+
+-- The working build's preview (Preview.lua) sets ns.preview to a shape and color to try on live plates.
+local function Paint(mark, side)
+	local look = ns.preview
+	if not look then
+		if mark.shaped then
+			for vertex = 1, 4 do mark.icon:SetVertexOffset(vertex, 0, 0) end
+			mark.stroke:Hide()
+			mark.icon:SetAllPoints()
+			mark.shaped = nil
+		end
+		mark.icon:SetVertexColor(1, 1, 1)
+		mark.icon:SetTexture(GEAR)
+		return
+	end
+	local r, g, b = look.color[1], look.color[2], look.color[3]
+	Shape(mark.stroke, look.shape, side)
+	mark.stroke:SetVertexColor(r * STROKE_SHADE, g * STROKE_SHADE, b * STROKE_SHADE)
+	mark.stroke:Show()
+	mark.icon:ClearAllPoints()
+	mark.icon:SetPoint("TOPLEFT", 1, -1)
+	mark.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	Shape(mark.icon, look.shape, side - 2)
+	mark.icon:SetVertexColor(r, g, b)
+	mark.shaped = true
 end
 
 local function MakeMark(mark)
 	if mark.icon then return end
+	mark.stroke = mark:CreateTexture(nil, "ARTWORK")
+	mark.stroke:SetAllPoints()
+	mark.stroke:Hide()
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
 	mark.icon:SetAllPoints()
-	Skin(mark.icon)
+	mark.icon:SetTexture(GEAR)
 end
 
 local built = 0
@@ -125,7 +169,7 @@ function ns.UpdatePlate(unit)
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		PlaceOnPlate(mark, plate)
-		Skin(mark.icon)
+		Paint(mark, PLATE_SIZE)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
@@ -155,6 +199,8 @@ local function MakePortraitMark()
 	MakeMark(portraitMark)
 	portraitMark:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
 	portraitMark:SetFrameStrata(TargetFrame:GetFrameStrata())
+	-- Above the target frame's own art, which covers the portrait ring.
+	portraitMark:SetFrameLevel((tonumber(TargetFrame:GetFrameLevel()) or 0) + PORTRAIT_LEVEL)
 	portraitMark:Hide()
 	PlacePortrait()
 end
@@ -163,14 +209,16 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	Skin(portraitMark.icon)
+	Paint(portraitMark, PORTRAIT_SIZE)
 	portraitMark:SetShown(TargetFrame:IsShown() and Wanted("target"))
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
 function ns.RefreshMarks()
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-		if plate.namePlateUnitToken then ns.UpdatePlate(plate.namePlateUnitToken) end
+		-- The client's plates hold their unit as GetUnit (Blizzard_NamePlateBase.lua).
+		local unit = plate.GetUnit and plate:GetUnit()
+		if unit then ns.UpdatePlate(unit) end
 	end
 	ns.UpdateTarget()
 end
