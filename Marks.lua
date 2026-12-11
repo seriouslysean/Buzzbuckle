@@ -25,11 +25,19 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 	mark:SetParent(holder)
 end)
 
+-- The working build's icon preview (IconSheet.lua) sets ns.preview to try other art on live plates.
+local function Skin(icon)
+	if ns.preview then return ns.preview.Apply(icon) end
+	icon:SetDesaturated(false)
+	icon:SetVertexColor(1, 1, 1)
+	icon:SetTexture(GEAR)
+end
+
 local function MakeMark(mark)
 	if mark.icon then return end
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
 	mark.icon:SetAllPoints()
-	mark.icon:SetTexture(GEAR)
+	Skin(mark.icon)
 end
 
 local built = 0
@@ -90,6 +98,7 @@ end
 
 local function Wanted(unit)
 	if ns.db.enabled == false or not Markable(unit) then return false end
+	if ns.preview then return true end
 	return (ns.OwnNeed(unit))
 end
 
@@ -116,6 +125,7 @@ function ns.UpdatePlate(unit)
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		PlaceOnPlate(mark, plate)
+		Skin(mark.icon)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
@@ -153,6 +163,7 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	Skin(portraitMark.icon)
 	portraitMark:SetShown(TargetFrame:IsShown() and Wanted("target"))
 	if ns.Perf then ns.Perf("target read", started) end
 end
