@@ -7,6 +7,12 @@ local toolkit = ns.toolkit
 
 local KINDS = {
 	{
+		title = "Quest",
+		{ "Q1", "atlas", "SmallQuestBang" },
+		{ "Q2", "atlas", "QuestNormal" },
+		{ "Q3", "atlas", "UI-QuestPoi-QuestBangTurnIn" },
+	},
+	{
 		title = "Kill",
 		{ "K1", "atlas", "Crosshair_Attack_32" },
 		{ "K2", "atlas", "crosshair_axe_32" },
