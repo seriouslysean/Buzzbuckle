@@ -8,6 +8,6 @@ ignore = { "21./self", "212" }
 read_globals = {
 	"EventUtil", "GENERAL", "LibStub", "Enum", "CreateFrame", "CreateFramePool", "C_NamePlate", "C_QuestLog",
 	"C_TooltipInfo", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
-	"UnitIsTapDenied", "UnitCanAttack", "InCombatLockdown", "debugprofilestop",
+	"UnitIsTapDenied", "UnitCanAttack", "InCombatLockdown", "debugprofilestop", "UIParent",
 }
 files["tests"] = { std = "+busted" }

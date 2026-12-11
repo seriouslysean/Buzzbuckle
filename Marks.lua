@@ -50,6 +50,11 @@ local portraitMark
 
 -- The player's own need is an unfinished objective line outside another player's block in the unit's tooltip.
 -- A tooltip the client hides falls back to the game's yes or no. A hidden answer counts as no.
+-- A field the line lacks is skipped. Only a hidden one falls back.
+local function Hidden(value)
+	return value ~= nil and not toolkit.Readable(value)
+end
+
 local function Related(unit)
 	local related = C_QuestLog.UnitIsRelatedToActiveQuest(unit)
 	return toolkit.Readable(related) and related == true, "related"
@@ -57,16 +62,16 @@ end
 
 function ns.OwnNeed(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
-	if not (data and data.lines) then return Related(unit) end
+	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
 	local player, ours = UnitGUID("player"), true
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
 		if not toolkit.Readable(kind) then return Related(unit) end
 		if kind == LINE.QuestPlayer then
-			if not toolkit.Readable(line.guid) then return Related(unit) end
-			ours = line.guid == player
+			if Hidden(line.guid) then return Related(unit) end
+			ours = line.guid == nil or line.guid == player
 		elseif kind == LINE.QuestObjective and ours then
-			if not toolkit.Readable(line.completed) then return Related(unit) end
+			if Hidden(line.completed) then return Related(unit) end
 			if line.completed == false then return true, "tooltip" end
 		end
 	end
@@ -84,7 +89,7 @@ local function Markable(unit)
 end
 
 local function Wanted(unit)
-	if not ns.db.enabled or not Markable(unit) then return false end
+	if ns.db.enabled == false or not Markable(unit) then return false end
 	return (ns.OwnNeed(unit))
 end
 
@@ -103,10 +108,13 @@ function ns.UpdatePlate(unit)
 	if not plate then return end
 	local want = Wanted(unit)
 	local mark = plateMarks[plate]
-	if want and not mark then
-		mark = pool:Acquire()
-		MakeMark(mark)
-		plateMarks[plate] = mark
+	if want then
+		if not mark then
+			mark = pool:Acquire()
+			MakeMark(mark)
+			plateMarks[plate] = mark
+		end
+		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		PlaceOnPlate(mark, plate)
 		mark:Show()
 	elseif not want and mark then
@@ -130,12 +138,13 @@ local function PlacePortrait()
 	portraitMark:SetPoint("CENTER", portrait, "CENTER", -RING_OFFSET, CORNER_Y * RING_OFFSET)
 end
 
--- Made at login, never in combat, since the target frame is a secure frame.
+-- The target frame is a secure button, so the mark is never its child. It only points at the portrait and takes the
+-- frame's scale.
 local function MakePortraitMark()
-	-- A child of the portrait's container draws above its ring.
-	portraitMark = CreateFrame("Frame", nil, TargetFrame.TargetFrameContainer)
+	portraitMark = CreateFrame("Frame", nil, UIParent)
 	MakeMark(portraitMark)
 	portraitMark:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+	portraitMark:SetFrameStrata(TargetFrame:GetFrameStrata())
 	portraitMark:Hide()
 	PlacePortrait()
 end
@@ -143,7 +152,8 @@ end
 function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
-	portraitMark:SetShown(Wanted("target"))
+	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	portraitMark:SetShown(TargetFrame:IsShown() and Wanted("target"))
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
@@ -157,13 +167,23 @@ end
 -- A quest change fires several events in a burst: read every shown plate once, on the next frame.
 local refreshLater = toolkit:Coalesce(ns.module, ns.RefreshMarks, nil, "quest refresh")
 
+-- A target that dies stays targeted with no target change.
+local function TargetHealth()
+	if not (portraitMark and portraitMark:IsShown()) then return end
+	local dead = UnitIsDead("target")
+	if not toolkit.Readable(dead) or dead then portraitMark:Hide() end
+end
+
 toolkit:EventFrame(ns.module, {
 	NAME_PLATE_UNIT_ADDED = ns.UpdatePlate,
 	NAME_PLATE_UNIT_REMOVED = ns.ReleasePlate,
 	PLAYER_TARGET_CHANGED = ns.UpdateTarget,
 	UNIT_QUEST_LOG_CHANGED = refreshLater,
 	QUEST_LOG_UPDATE = refreshLater,
-}, { unit = { UNIT_QUEST_LOG_CHANGED = "player" } })
+	-- A reload keeps the target and fires no target change.
+	PLAYER_ENTERING_WORLD = refreshLater,
+	UNIT_HEALTH = TargetHealth,
+}, { unit = { UNIT_QUEST_LOG_CHANGED = "player", UNIT_HEALTH = "target" } })
 
 EventUtil.ContinueOnPlayerLogin(function()
 	MakePortraitMark()

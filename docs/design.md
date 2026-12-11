@@ -30,10 +30,3 @@
 
 - A quest mark on every needed unit's plate and portrait. Blizzard marks none on Forever.
 - Approved 2026-12-09 ("Plate + target frame"). Size and place are pending in-game measurement.
-
-## Open, to settle in game
-
-- Gear size and gap on the plate and the portrait. Both are set by eye.
-- Top left or bottom left on the portrait. A bottom-left build goes on its own branch.
-- Which tooltip fields are hidden in combat and in instances.
-- Whether loot and use objectives can be told from kill.

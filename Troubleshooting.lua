@@ -8,7 +8,7 @@ local toolkit = ns.toolkit
 local LINE = Enum.TooltipDataLineType
 local QUEST_LINES = { [LINE.QuestTitle] = "title", [LINE.QuestObjective] = "objective", [LINE.QuestPlayer] = "player" }
 -- Every field a quest line carries, whatever its name, so the log shows what the client gives.
-local FIELD_CAP = 12
+local FIELD_CAP = 24
 
 -- What a report of a missing or wrong mark needs (toolkit docs/rules.md, "Tester build").
 ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
@@ -29,20 +29,20 @@ end
 -- question quest line: which fields does each quest line of a unit's tooltip carry, and which are hidden in combat or an instance?
 local function QuestLines(unit, why)
 	local data = C_TooltipInfo.GetUnit(unit)
-	if not (data and data.lines) then
+	if not data or not toolkit.Readable(data.lines) then
 		return toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "lines", "none")
 	end
 	for index, line in ipairs(data.lines) do
 		local kind = toolkit.Readable(line.type) and QUEST_LINES[line.type]
 		if kind or not toolkit.Readable(line.type) then
-			local fields, count = {}, 0
-			for key, value in pairs(line) do
-				if key ~= "leftText" and key ~= "rightText" and key ~= "type" and count < FIELD_CAP then
-					count = count + 1
-					table.insert(fields, key .. ":" .. toolkit.Describe(value))
-				end
+			local keys, fields = {}, {}
+			for key in pairs(line) do
+				if key ~= "leftText" and key ~= "rightText" and key ~= "type" then table.insert(keys, tostring(key)) end
 			end
-			table.sort(fields)
+			table.sort(keys)
+			for i = 1, math.min(#keys, FIELD_CAP) do
+				table.insert(fields, keys[i] .. ":" .. toolkit.Describe(line[keys[i]]))
+			end
 			toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "npc", NPC(unit), "index", index,
 				"kind", kind or "hidden", "fields", (table.concat(fields, ",")))
 		end
