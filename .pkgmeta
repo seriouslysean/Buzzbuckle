@@ -1,0 +1,16 @@
+package-as: Buzzbuckle
+
+# The players' changelog, in place of the commit messages.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Repository-only files. Dotfiles are left out by the packager on its own.
+ignore:
+  - AGENTS.md
+  - CLAUDE.md
+  - docs
+  - scripts
+  - tests
+  - tools
+  - Libs/JigBoltgripToolkit/tests
