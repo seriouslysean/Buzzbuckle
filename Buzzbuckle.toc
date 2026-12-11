@@ -17,3 +17,5 @@ Libs\JigBoltgripToolkit\Work.lua
 Locales\enUS.lua
 Core.lua
 Settings.lua
+Marks.lua
+Troubleshooting.lua

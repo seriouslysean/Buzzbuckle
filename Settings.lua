@@ -9,7 +9,7 @@ function ns.InitSettings()
 	local module = toolkit:RegisterModule(addonName)
 	toolkit:BuildOptions(module, ns.db, {
 		{ heading = GENERAL, place = "features", rows = {
-			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true,
+			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = ns.RefreshMarks,
 				tooltip = L["Turns Buzzbuckle on or off."] },
 		} },
 	})

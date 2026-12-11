@@ -1,0 +1,141 @@
+-- The log (docs/dev.md). A tester build, which every beta and release is, keeps only the toolkit's lines
+-- and what testerKeep lists.
+local _, ns = ...
+
+--@debug@
+local toolkit = ns.toolkit
+
+local LINE = Enum.TooltipDataLineType
+local QUEST_LINES = { [LINE.QuestTitle] = "title", [LINE.QuestObjective] = "objective", [LINE.QuestPlayer] = "player" }
+-- Every field a quest line carries, whatever its name, so the log shows what the client gives.
+local FIELD_CAP = 12
+
+-- What a report of a missing or wrong mark needs (toolkit docs/rules.md, "Tester build").
+ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
+function ns.module.state()
+	return "enabled", ns.db.enabled ~= false, "gamepad_ui", toolkit.IsGamepadUI()
+end
+ns.module.testerFacts = { place = true }
+
+function ns.Perf(name, started)
+	toolkit:Time(ns.module, name, started)
+end
+
+local function NPC(unit)
+	local kind, id = toolkit.GUID(UnitGUID(unit))
+	return (kind or "?") .. ":" .. toolkit.Describe(id)
+end
+
+-- question quest line: which fields does each quest line of a unit's tooltip carry, and which are hidden in combat or an instance?
+local function QuestLines(unit, why)
+	local data = C_TooltipInfo.GetUnit(unit)
+	if not (data and data.lines) then
+		return toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "lines", "none")
+	end
+	for index, line in ipairs(data.lines) do
+		local kind = toolkit.Readable(line.type) and QUEST_LINES[line.type]
+		if kind or not toolkit.Readable(line.type) then
+			local fields, count = {}, 0
+			for key, value in pairs(line) do
+				if key ~= "leftText" and key ~= "rightText" and key ~= "type" and count < FIELD_CAP then
+					count = count + 1
+					table.insert(fields, key .. ":" .. toolkit.Describe(value))
+				end
+			end
+			table.sort(fields)
+			toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "npc", NPC(unit), "index", index,
+				"kind", kind or "hidden", "fields", (table.concat(fields, ",")))
+		end
+	end
+end
+
+-- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
+local function UnitRead(unit, why)
+	local started = debugprofilestop()
+	local need, source = ns.OwnNeed(unit)
+	local ms = debugprofilestop() - started
+	local plate = C_NamePlate.GetNamePlateForUnit(unit)
+	toolkit:Trace(ns.module, "unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
+		"source", source, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
+		"dead", toolkit.Describe(UnitIsDead(unit)), "tapped", toolkit.Describe(UnitIsTapDenied(unit)),
+		"attackable", toolkit.Describe(UnitCanAttack("player", unit)), "combat", toolkit.Describe(InCombatLockdown()),
+		"unit_frame", toolkit.Describe(plate and plate.UnitFrame ~= nil), "plate_scale", toolkit.Describe(plate and plate:GetEffectiveScale()),
+		"ms", ms)
+	QuestLines(unit, why)
+end
+
+-- question objective: what kind does each objective of each quest in the log report (monster, item, object, event)?
+local function Objectives(why)
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(index)
+		if info and not info.isHeader and info.questID then
+			for number, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+				toolkit:Trace(ns.module, "objective", "why", why, "quest", info.questID, "index", number,
+					"type", toolkit.Describe(objective.type), "object_type", toolkit.Describe(objective.objectiveType),
+					"finished", toolkit.Describe(objective.finished), "have", toolkit.Describe(objective.numFulfilled),
+					"need", (toolkit.Describe(objective.numRequired)))
+			end
+		end
+	end
+end
+
+local function Shown(why)
+	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+		if plate.namePlateUnitToken then UnitRead(plate.namePlateUnitToken, why) end
+	end
+end
+
+-- Does a plate on screen gain or lose its lines on the next frame after a quest change?
+local nextFrame = toolkit:Coalesce(ns.module, function() Shown("next frame") end, nil, "reread log")
+
+local handlers = {}
+
+function handlers.PLAYER_ENTERING_WORLD()
+	Objectives("world")
+end
+
+function handlers.NAME_PLATE_UNIT_ADDED(unit)
+	if toolkit.Readable(UnitIsPlayer(unit)) and UnitIsPlayer(unit) then return end
+	UnitRead(unit, "plate")
+end
+
+-- question forbidden plate: are plates forbidden to addons in dungeons and battlegrounds on this client?
+function handlers.FORBIDDEN_NAME_PLATE_UNIT_ADDED(unit)
+	toolkit:Trace(ns.module, "forbidden plate", "unit", unit)
+end
+
+function handlers.PLAYER_TARGET_CHANGED()
+	if UnitExists("target") then UnitRead("target", "target") end
+end
+
+-- question quest changed: which quest events fire for kill credit, loot, abandon and turn-in, and in what order?
+local function QuestChanged(event, ...)
+	toolkit:Trace(ns.module, "quest changed", "event", event, "id", (toolkit.Describe((...))))
+end
+
+function handlers.QUEST_ACCEPTED(questID)
+	QuestChanged("accepted", questID)
+	Objectives("accepted")
+end
+function handlers.QUEST_REMOVED(questID) QuestChanged("removed", questID) end
+function handlers.QUEST_TURNED_IN(questID) QuestChanged("turned in", questID) end
+function handlers.QUEST_WATCH_UPDATE(questID) QuestChanged("watch", questID) end
+function handlers.UNIT_QUEST_LOG_CHANGED(unit)
+	if unit ~= "player" then return end
+	QuestChanged("unit log", unit)
+	Shown("event")
+	nextFrame()
+end
+function handlers.ADDON_RESTRICTION_STATE_CHANGED(...)
+	QuestChanged("restriction", ...)
+end
+
+function handlers.PLAYER_REGEN_DISABLED()
+	if UnitExists("target") then UnitRead("target", "combat") end
+end
+
+-- Core calls this once the saved data and the options are ready.
+function ns.StartWorkingLog()
+	toolkit:StartLog(ns.module, ns.db, handlers)
+end
+--@end-debug@
