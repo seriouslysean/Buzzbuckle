@@ -1,4 +1,4 @@
--- A working-build preview to pick each quest need's shape and color on live plates.
+-- A working-build preview to try any shape and color on every live plate, off to see the quest marks.
 local _, ns = ...
 
 --@debug@
@@ -47,7 +47,7 @@ local function NextColor()
 end
 
 table.insert(ns.commands, { action = "shape", label = "Next Mark Shape", button = "Next", troubleshooting = true,
-	description = "Show the next shape on every plate, then the gear", run = NextShape })
+	description = "Show the next shape on every plate, then the quest marks", run = NextShape })
 table.insert(ns.commands, { action = "color", label = "Next Mark Color", button = "Next", troubleshooting = true,
 	description = "Show the mark in the next color", run = NextColor })
 

@@ -52,11 +52,11 @@ end
 -- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
 local function UnitRead(unit, why)
 	local started = debugprofilestop()
-	local need, source = ns.OwnNeed(unit)
+	local need, source, kind = ns.OwnNeed(unit)
 	local ms = debugprofilestop() - started
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	toolkit:Trace(ns.module, "unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
-		"source", source, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
+		"kind", kind or "-", "source", source, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
 		"dead", toolkit.Describe(UnitIsDead(unit)), "tapped", toolkit.Describe(UnitIsTapDenied(unit)),
 		"attackable", toolkit.Describe(UnitCanAttack("player", unit)), "combat", toolkit.Describe(InCombatLockdown()),
 		"unit_frame", toolkit.Describe(plate and plate.UnitFrame ~= nil), "plate_scale", toolkit.Describe(plate and plate:GetEffectiveScale()),
@@ -81,7 +81,8 @@ end
 
 local function Shown(why)
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-		if plate.namePlateUnitToken then UnitRead(plate.namePlateUnitToken, why) end
+		local unit = plate.GetUnit and plate:GetUnit()
+		if unit then UnitRead(unit, why) end
 	end
 end
 

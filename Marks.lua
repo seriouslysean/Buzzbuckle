@@ -1,15 +1,23 @@
 local _, ns = ...
 local toolkit = ns.toolkit
 
--- A small gear left of a unit's nameplate and at the target portrait while one of the player's own active quests
--- still needs that unit (docs/design.md).
+-- A tiny shape left of a unit's nameplate and at the target portrait while one of the player's own active quests
+-- still needs that unit. The shape and color say what the quest wants of it (docs/design.md).
 
-local GEAR = "Interface\\WorldMap\\GEAR_64GREY" -- the toolkit's Boltgrip-message icon
+-- Kill is hostile red, loot a light blue that holds at 9 px, use the game's quest gold. Unsure stays neutral white.
+local LOOKS = {
+	kill = { shape = "triangle", color = { 1, 0.15, 0.1 } },
+	loot = { shape = "square", color = { 0.3, 0.7, 1 } },
+	use = { shape = "circle", color = { 1, 0.82, 0 } },
+	unsure = { shape = "diamond", color = { 1, 1, 1 } },
+}
+-- C_QuestLog.GetQuestObjectives types.
+local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
 -- A hint, not a badge: sizes and offsets set by eye from the Deck mockups, to measure in game.
 local PLATE_SIZE = 9
-local PLATE_GAP = 2 -- between the gear and the health bar's left edge
+local PLATE_GAP = 2 -- between the mark and the health bar's left edge
 local PORTRAIT_SIZE = 9
--- The gear sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
+-- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
 local PORTRAIT_LEVEL = 10
@@ -48,40 +56,23 @@ local function Shape(texture, shape, side)
 	end
 end
 
--- The working build's preview (Preview.lua) sets ns.preview to a shape and color to try on live plates.
-local function Paint(mark, side)
-	local look = ns.preview
-	if not look then
-		if mark.shaped then
-			for vertex = 1, 4 do mark.icon:SetVertexOffset(vertex, 0, 0) end
-			mark.stroke:Hide()
-			mark.icon:SetAllPoints()
-			mark.shaped = nil
-		end
-		mark.icon:SetVertexColor(1, 1, 1)
-		mark.icon:SetTexture(GEAR)
-		return
-	end
+-- The working build's preview (Preview.lua) sets ns.preview to a look to try on every live plate.
+local function Paint(mark, side, kind)
+	local look = ns.preview or LOOKS[kind] or LOOKS.unsure
 	local r, g, b = look.color[1], look.color[2], look.color[3]
 	Shape(mark.stroke, look.shape, side)
 	mark.stroke:SetVertexColor(r * STROKE_SHADE, g * STROKE_SHADE, b * STROKE_SHADE)
-	mark.stroke:Show()
-	mark.icon:ClearAllPoints()
-	mark.icon:SetPoint("TOPLEFT", 1, -1)
-	mark.icon:SetPoint("BOTTOMRIGHT", -1, 1)
 	Shape(mark.icon, look.shape, side - 2)
 	mark.icon:SetVertexColor(r, g, b)
-	mark.shaped = true
 end
 
 local function MakeMark(mark)
 	if mark.icon then return end
 	mark.stroke = mark:CreateTexture(nil, "ARTWORK")
 	mark.stroke:SetAllPoints()
-	mark.stroke:Hide()
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
-	mark.icon:SetAllPoints()
-	mark.icon:SetTexture(GEAR)
+	mark.icon:SetPoint("TOPLEFT", 1, -1)
+	mark.icon:SetPoint("BOTTOMRIGHT", -1, 1)
 end
 
 local built = 0
@@ -112,19 +103,36 @@ local function Related(unit)
 	return toolkit.Readable(related) and related == true, "related"
 end
 
+-- A unit's tooltip lists only the objectives that unit counts for, so a line cannot be matched to its objective by
+-- place. The quest's unfinished objectives give the kind when they all share one, else it is unsure.
+local function QuestKind(questID)
+	if not toolkit.Readable(questID) or not questID then return nil end
+	local kind
+	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+		if not objective.finished then
+			local this = KINDS[objective.type]
+			if not this or (kind and kind ~= this) then return nil end
+			kind = this
+		end
+	end
+	return kind
+end
+
 function ns.OwnNeed(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
-	local player, ours = UnitGUID("player"), true
+	local player, ours, questID = UnitGUID("player"), true, nil
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
 		if not toolkit.Readable(kind) then return Related(unit) end
-		if kind == LINE.QuestPlayer then
+		if kind == LINE.QuestTitle then
+			questID, ours = line.id, true
+		elseif kind == LINE.QuestPlayer then
 			if Hidden(line.guid) then return Related(unit) end
 			ours = line.guid == nil or line.guid == player
 		elseif kind == LINE.QuestObjective and ours then
 			if Hidden(line.completed) then return Related(unit) end
-			if line.completed == false then return true, "tooltip" end
+			if line.completed == false then return true, "tooltip", QuestKind(questID) end
 		end
 	end
 	return false, "tooltip"
@@ -143,7 +151,8 @@ end
 local function Wanted(unit)
 	if ns.db.enabled == false or not Markable(unit) then return false end
 	if ns.preview then return true end
-	return (ns.OwnNeed(unit))
+	local need, _, kind = ns.OwnNeed(unit)
+	return need, kind
 end
 
 local function PlaceOnPlate(mark, plate)
@@ -159,7 +168,7 @@ function ns.UpdatePlate(unit)
 	local started = ns.Perf and debugprofilestop()
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
-	local want = Wanted(unit)
+	local want, kind = Wanted(unit)
 	local mark = plateMarks[plate]
 	if want then
 		if not mark then
@@ -169,7 +178,7 @@ function ns.UpdatePlate(unit)
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		PlaceOnPlate(mark, plate)
-		Paint(mark, PLATE_SIZE)
+		Paint(mark, PLATE_SIZE, kind)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
@@ -209,8 +218,9 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	Paint(portraitMark, PORTRAIT_SIZE)
-	portraitMark:SetShown(TargetFrame:IsShown() and Wanted("target"))
+	local want, kind = Wanted("target")
+	Paint(portraitMark, PORTRAIT_SIZE, kind)
+	portraitMark:SetShown(TargetFrame:IsShown() and want)
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
