@@ -24,6 +24,8 @@
 - Keep only the objectives that need the same count as the tooltip line (`numRequired`).
 - Call the kind unsure when those objectives differ in kind.
 - Map `monster` to kill, `item` to loot, and `object` and `event` to use.
+- Add mobs that drop an ordinary item the quest still lacks, by creature ID from `Data/QuestDrops.lua`. The client gives their tooltip no quest line (quest 555, creature 2408, build 71346).
+- Leave out items that drop almost everywhere, such as cloth.
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.
 - Count a hidden answer as no.
 - Read on plate add, on target change, and once a frame after a quest change.

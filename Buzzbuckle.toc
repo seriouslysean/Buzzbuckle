@@ -17,6 +17,7 @@ Libs\JigBoltgripToolkit\Work.lua
 Locales\enUS.lua
 Core.lua
 Settings.lua
+Data\QuestDrops.lua
 Marks.lua
 Troubleshooting.lua
 Preview.lua

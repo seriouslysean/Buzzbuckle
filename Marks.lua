@@ -89,7 +89,7 @@ local function QuestKind(questID, required)
 	return kind
 end
 
-function ns.OwnNeed(unit)
+local function TooltipNeed(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
 	local player, ours, questID = UnitGUID("player"), true, nil
@@ -107,6 +107,41 @@ function ns.OwnNeed(unit)
 		end
 	end
 	return false, "tooltip"
+end
+
+-- The client names no quest on a mob that drops an ordinary item, such as meat, so those come from Data/QuestDrops.lua.
+local dropsNeeded = {} -- creature ID to true, for the items still short
+
+local function ItemUnfinished(questID)
+	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+		if objective.type == "item" and not objective.finished then return true end
+	end
+	return false
+end
+
+local function ReadDropsNeeded()
+	wipe(dropsNeeded)
+	local data = ns.QUEST_DROPS
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(index)
+		local wants = info and not info.isHeader and data.quests[info.questID]
+		if wants and ItemUnfinished(info.questID) then
+			for item, need in pairs(wants) do
+				-- Two items of one quest can need the same count, so the bags say which is short, not the objective.
+				if C_Item.GetItemCount(item) < need then
+					for _, creature in ipairs(data.items[item]) do dropsNeeded[creature] = true end
+				end
+			end
+		end
+	end
+end
+
+function ns.OwnNeed(unit)
+	local need, source, kind = TooltipNeed(unit)
+	if need then return need, source, kind end
+	local _, id = toolkit.GUID(UnitGUID(unit))
+	if id and dropsNeeded[id] then return true, "drops", "loot" end
+	return need, source, kind
 end
 
 -- Players, objects and the dead are never marked: a corpse's loot has the game's own sparkle.
@@ -198,6 +233,7 @@ function ns.UpdateTarget()
 end
 
 function ns.RefreshMarks()
+	ReadDropsNeeded()
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
 		-- The client's plates hold their unit as GetUnit (Blizzard_NamePlateBase.lua).
 		local unit = plate.GetUnit and plate:GetUnit()
