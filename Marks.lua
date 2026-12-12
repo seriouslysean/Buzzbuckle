@@ -50,6 +50,7 @@ end
 
 local built = 0
 local function Prebuild()
+	local started = ns.Perf and debugprofilestop()
 	local made = {}
 	for _ = 1, math.min(PER_FRAME, PREBUILT - built) do
 		local mark = pool:Acquire()
@@ -58,6 +59,7 @@ local function Prebuild()
 	end
 	built = built + #made
 	for _, mark in ipairs(made) do pool:Release(mark) end
+	if ns.Perf then ns.Perf("prebuild", started) end
 end
 
 -- The game pools plates, so a mark is kept by its plate, never by the unit.
@@ -224,7 +226,9 @@ function ns.UpdateTarget()
 end
 
 function ns.RefreshMarks()
+	local started = ns.Perf and debugprofilestop()
 	ns.ReadDrops()
+	if ns.Perf then ns.Perf("drops read", started) end
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
 		-- The client's plates hold their unit as GetUnit (Blizzard_NamePlateBase.lua).
 		local unit = plate.GetUnit and plate:GetUnit()
@@ -255,7 +259,9 @@ toolkit:EventFrame(ns.module, {
 }, { unit = { UNIT_QUEST_LOG_CHANGED = "player", UNIT_HEALTH = "target" } })
 
 EventUtil.ContinueOnPlayerLogin(function()
+	local started = ns.Perf and debugprofilestop()
 	MakePortraitMark()
+	if ns.Perf then ns.Perf("portrait setup", started) end
 	local rounds = math.ceil(PREBUILT / PER_FRAME)
 	for round = 1, rounds do C_Timer.After(round * 0.05, Prebuild) end
 end)

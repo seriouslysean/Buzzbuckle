@@ -18,7 +18,9 @@ end
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
 	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 2, migrations = migrations, defaults = { learned = { quests = {}, items = {} } } })
 	ns.PruneLearned()
+	local started = ns.Perf and debugprofilestop()
 	ns.InitSettings()
+	if ns.Perf then ns.Perf("settings", started) end
 	-- Working builds only: the module's Troubleshooting.lua defines it inside its debug markers (docs/rules.md, "Working build").
 	if ns.StartWorkingLog then ns.StartWorkingLog() end
 end)

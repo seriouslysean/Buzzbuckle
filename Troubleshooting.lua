@@ -135,6 +135,15 @@ function handlers.PLAYER_REGEN_DISABLED()
 	if UnitExists("target") then UnitRead("target", "combat") end
 end
 
+-- The kit does not time a log's own handlers, so a slow frame could be the log's work and not the marks'.
+for event, handler in pairs(handlers) do
+	handlers[event] = function(...)
+		local started = debugprofilestop()
+		handler(...)
+		ns.Perf("log " .. event, started)
+	end
+end
+
 -- Core calls this once the saved data and the options are ready.
 function ns.StartWorkingLog()
 	toolkit:StartLog(ns.module, ns.db, handlers)
