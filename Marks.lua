@@ -13,11 +13,10 @@ local ICONS = {
 }
 -- C_QuestLog.GetQuestObjectives types.
 local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
--- The plate's level box mirrored: its gap and its reach above and below the health bar
--- (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml).
-local BOX_GAP, BOX_ABOVE, BOX_BELOW = 5, 3, 2
+-- The level box's gap (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml), at the health bar's own height.
+local BOX_GAP = 5
 local BAR_HEIGHT = 13 -- SMALL_HEALTH_BAR_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), when the bar's is hidden
-local PORTRAIT_SIZE = BAR_HEIGHT + BOX_ABOVE + BOX_BELOW
+local PORTRAIT_SIZE = BAR_HEIGHT
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
@@ -130,12 +129,11 @@ local function PlaceOnPlate(mark, plate)
 	local frame = plate.UnitFrame or plate
 	local bar = plate.UnitFrame and plate.UnitFrame.HealthBarsContainer and plate.UnitFrame.HealthBarsContainer.healthBar
 	local height = bar and bar:GetHeight()
-	height = toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
-	local side = height + BOX_ABOVE + BOX_BELOW
+	local side = toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
 	mark:SetParent(frame)
 	mark:SetSize(side, side)
 	mark:ClearAllPoints()
-	mark:SetPoint("RIGHT", bar or frame, "LEFT", -BOX_GAP, (BOX_ABOVE - BOX_BELOW) / 2)
+	mark:SetPoint("RIGHT", bar or frame, "LEFT", -BOX_GAP, 0)
 end
 
 function ns.UpdatePlate(unit)

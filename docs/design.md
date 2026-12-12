@@ -4,7 +4,7 @@
 
 - Mark a unit the player's own active quests still need.
 - Show a small icon left of its nameplate's health bar.
-- Mirror the level box on the right: same height, same gap.
+- Match the health bar's height. Mirror the level box's gap on the right.
 - Show the same icon on the target portrait's ring, top left.
 - Mark kill with the attack sword.
 - Mark loot with the loot bag.
@@ -33,7 +33,7 @@
 - The target frame's own quest icon sits at the portrait's bottom (`Blizzard_UnitFrame/Mainline/TargetFrame.xml`, `QuestIcon`). It shows for quest bosses only.
 - Forever's plates show no quest mark.
 - The icons are the soft-target cursor atlases: `Crosshair_Attack_32`, `Crosshair_lootall_32`, `Crosshair_interact_32` and `Crosshair_Quest_32`.
-- The level box sits 5 off the health bar, 3 above it and 2 below (`Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml`).
+- The level box sits 5 off the health bar (`Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml`).
 
 ## Departs from Blizzard
 
