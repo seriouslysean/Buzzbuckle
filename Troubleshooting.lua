@@ -105,8 +105,25 @@ function handlers.FORBIDDEN_NAME_PLATE_UNIT_ADDED(unit)
 	toolkit:Trace(ns.module, "forbidden plate", "unit", unit)
 end
 
+-- question item use: does the client say which mobs a quest item in the bags can be used on, before it is used?
+local function ItemUse(unit)
+	local answers = {}
+	for bag = 0, NUM_BAG_SLOTS do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			local info = C_Container.GetContainerItemQuestInfo(bag, slot)
+			if info and info.isQuestItem then
+				local can = C_QuestItemUse.CanUseQuestItemOnObject(ItemLocation:CreateFromBagAndSlot(bag, slot), unit, false)
+				table.insert(answers, toolkit.Describe(C_Container.GetContainerItemID(bag, slot)) .. ":" .. toolkit.Describe(can))
+			end
+		end
+	end
+	if #answers > 0 then toolkit:Trace(ns.module, "item use", "npc", NPC(unit), "items", (table.concat(answers, ","))) end
+end
+
 function handlers.PLAYER_TARGET_CHANGED()
-	if UnitExists("target") then UnitRead("target", "target") end
+	if not UnitExists("target") then return end
+	UnitRead("target", "target")
+	if not UnitIsPlayer("target") then ItemUse("target") end
 end
 
 -- question quest changed: which quest events fire for kill credit, loot, abandon and turn-in, and in what order?
@@ -129,6 +146,17 @@ function handlers.UNIT_QUEST_LOG_CHANGED(unit)
 end
 function handlers.ADDON_RESTRICTION_STATE_CHANGED(...)
 	QuestChanged("restriction", ...)
+end
+
+-- question unit changed: when a mob turns hostile or into another mob, which events fire, and does its creature ID change?
+for _, event in ipairs({ "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED", "UNIT_NAME_UPDATE" }) do
+	handlers[event] = function(unit)
+		if unit ~= "target" and not unit:find("^nameplate") then return end
+		if toolkit.Readable(UnitIsPlayer(unit)) and UnitIsPlayer(unit) then return end
+		toolkit:Trace(ns.module, "unit changed", "event", event, "unit", unit, "npc", NPC(unit),
+			"rank", (toolkit.Describe(UnitClassification(unit))))
+		UnitRead(unit, "changed")
+	end
 end
 
 function handlers.PLAYER_REGEN_DISABLED()

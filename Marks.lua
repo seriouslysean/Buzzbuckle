@@ -138,11 +138,26 @@ local function Markable(unit)
 	return true
 end
 
+-- A unit the player cannot attack wants an interaction first: talk, or a quest item used on it. One that then turns
+-- hostile shows the sword, even for a drop, so the two steps read apart. Kept by creature ID for the session.
+local interactFirst = {}
+local function Step(unit, kind)
+	local attackable = UnitCanAttack("player", unit)
+	if not toolkit.Readable(attackable) then return kind end
+	local _, id = toolkit.GUID(UnitGUID(unit))
+	if not attackable then
+		if id then interactFirst[id] = true end
+		return "use"
+	end
+	return kind == "loot" and id and interactFirst[id] and "kill" or kind
+end
+
 local function Wanted(unit)
 	if ns.db.enabled == false or not Markable(unit) then return false end
 	if ns.preview then return true end
 	local need, _, kind = ns.OwnNeed(unit)
-	return need, kind
+	if not need then return false end
+	return true, Step(unit, kind)
 end
 
 local function PlaceOnPlate(mark, plate)
@@ -247,7 +262,20 @@ local function TargetHealth()
 	if not toolkit.Readable(dead) or dead then portraitMark:Hide() end
 end
 
+-- A mob can turn hostile, or into another mob, with its plate up and no quest change. Blizzard's plates and target frame
+-- read the same events (Blizzard_NamePlateUnitFrame.lua, Blizzard_NamePlateClassificationFrame.lua).
+local function UnitChanged(unit)
+	if unit == "target" then
+		ns.UpdateTarget()
+	elseif unit:find("^nameplate") then
+		ns.UpdatePlate(unit)
+	end
+end
+
 toolkit:EventFrame(ns.module, {
+	UNIT_FACTION = UnitChanged,
+	UNIT_CLASSIFICATION_CHANGED = UnitChanged,
+	UNIT_NAME_UPDATE = UnitChanged,
 	NAME_PLATE_UNIT_ADDED = ns.UpdatePlate,
 	NAME_PLATE_UNIT_REMOVED = ns.ReleasePlate,
 	PLAYER_TARGET_CHANGED = ns.UpdateTarget,

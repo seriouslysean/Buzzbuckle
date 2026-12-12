@@ -10,6 +10,7 @@
 - Mark kill with the attack sword.
 - Mark loot with the loot bag.
 - Mark use with the interact gear.
+- Mark a needed unit the player cannot attack with the gear. Once it can be attacked, mark it with the sword, even for a drop ("we need to see the interact icon, then the kill icon", 2026-12-12).
 - Mark an unsure kind with the quest "!".
 - Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
@@ -32,6 +33,7 @@
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.
 - Count a hidden answer as no.
 - Read on plate add, on target change, and once a frame after a quest change.
+- Read one unit again when its hostility, rank or name changes, since a mob can turn into another.
 - Keep no per-creature cache until a measured pull asks for one.
 
 ## Blizzard's form
