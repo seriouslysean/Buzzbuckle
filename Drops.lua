@@ -118,11 +118,9 @@ function ns.DropNeeded(unit)
 	return id and needed[id] or false
 end
 
--- Auto loot can raise LOOT_READY and no LOOT_OPENED, and a window that raises both is read once.
-local open = false
+-- Auto loot can raise LOOT_READY and no LOOT_OPENED, and the next body's window can open before the last one's closes.
+-- Reading a window twice changes nothing.
 local function ReadLoot()
-	if open then return end
-	open = true
 	local now = GetTime()
 	for slot = 1, GetNumLootItems() do
 		local link = GetLootSlotLink(slot)
@@ -145,7 +143,6 @@ end
 toolkit:EventFrame(ns.module, {
 	LOOT_READY = ReadLoot,
 	LOOT_OPENED = ReadLoot,
-	LOOT_CLOSED = function() open = false end,
 	PLAYER_ENTERING_WORLD = FindKnown,
 	QUEST_ACCEPTED = Remember,
 	QUEST_WATCH_UPDATE = Remember,
