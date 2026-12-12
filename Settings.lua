@@ -10,7 +10,7 @@ function ns.InitSettings()
 	toolkit:BuildOptions(module, ns.db, {
 		{ heading = GENERAL, place = "features", rows = {
 			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = ns.RefreshMarks,
-				tooltip = L["Turns Buzzbuckle on or off."] },
+				tooltip = L["Display a small mark on enemies and NPCs your active quests still need."] },
 		} },
 	})
 	toolkit:RegisterCommands(module, ns.commands)
