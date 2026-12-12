@@ -148,7 +148,11 @@ local function PlaceOnPlate(mark, plate)
 	mark:SetParent(frame)
 	mark:SetSize(side, side)
 	mark:ClearAllPoints()
-	mark:SetPoint("RIGHT", bar or frame, "LEFT", -BOX_GAP, 0)
+	-- The elite icon and the raid icon stand left of the bar and close up when hidden. Blizzard hangs its buff list on them
+	-- the same way (Blizzard_NamePlates/Blizzard_NamePlates.xml, BuffListFrame). On a name-only plate they sit above the name.
+	local icons = frame.ClassificationFrame
+	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
+	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT", -BOX_GAP, 0)
 end
 
 function ns.UpdatePlate(unit)
