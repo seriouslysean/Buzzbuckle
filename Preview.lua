@@ -21,7 +21,7 @@ local function NextIcon()
 	SetPreview(KINDS[step + 1])
 end
 
-table.insert(ns.commands, { action = "icon", label = "Next Mark Icon", button = "Next", troubleshooting = true,
+table.insert(ns.commands, { action = "icon", troubleshooting = true,
 	description = "Show the next icon on every plate, then the quest marks", run = NextIcon })
 
 EventUtil.ContinueOnPlayerLogin(function()
