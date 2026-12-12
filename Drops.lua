@@ -8,9 +8,8 @@ local seed = ns.QUEST_DROPS
 local active = {} -- quest ID to true, for the quests in the log
 local needed = {} -- creature ID to true, for the items still short
 local progress = {} -- quest ID to each item objective's count, as last read
-local looted = {} -- the last loot window: item ID to the creature IDs it came from
-local lootedAt = 0
-local LOOT_SECONDS = 10 -- past this, a count that rises came from somewhere else
+local looted = {} -- item ID to when it was last looted and the creature IDs it came from
+local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
 
 local function Add(list, value)
 	if tContains(list, value) then return false end
@@ -21,21 +20,27 @@ end
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
 -- teach nothing: a later drop tells them apart.
 local function Learn(questID, objective)
-	if GetTime() - lootedAt > LOOT_SECONDS then return end
 	local item
-	for candidate in pairs(looted) do
-		if C_Item.GetItemCount(candidate) == objective.numFulfilled then
-			if item then return end
-			item = candidate
+	local recent, matches = 0, 0
+	for candidate, loot in pairs(looted) do
+		if GetTime() - loot.at <= LOOT_SECONDS then
+			recent = recent + 1
+			if C_Item.GetItemCount(candidate) == objective.numFulfilled then
+				matches, item = matches + 1, candidate
+			end
 		end
 	end
-	if not item or seed.common[item] or #looted[item] == 0 then return end
+	-- question drop unsure: when a quest item's count rises, why did the loot teach nothing?
+	if matches ~= 1 or seed.common[item] or #looted[item].creatures == 0 then
+		return toolkit:Trace(ns.module, "drop unsure", "quest", questID, "have", objective.numFulfilled, "recent", recent,
+			"matches", matches, "item", item, "creatures", item and #looted[item].creatures)
+	end
 	local learned = ns.db.learned
 	if not (seed.quests[questID] and seed.quests[questID][item]) then
 		learned.quests[questID] = learned.quests[questID] or {}
 		learned.quests[questID][item] = objective.numRequired
 	end
-	for _, creature in ipairs(looted[item]) do
+	for _, creature in ipairs(looted[item].creatures) do
 		if not tContains(seed.items[item] or {}, creature) then
 			learned.items[item] = learned.items[item] or {}
 			local new = Add(learned.items[item], creature)
@@ -108,18 +113,21 @@ end
 local open = false
 local function ReadLoot()
 	if open then return end
-	open, lootedAt = true, GetTime()
-	wipe(looted)
+	open = true
+	local now = GetTime()
 	for slot = 1, GetNumLootItems() do
 		local link = GetLootSlotLink(slot)
 		local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
 		if item then
-			looted[item] = looted[item] or {}
+			-- Bodies looted in a row open the next window before the first one's count rises, so its items are kept.
+			local loot = looted[item]
+			if not loot or now - loot.at > LOOT_SECONDS then loot = { creatures = {} } end
+			loot.at, looted[item] = now, loot
 			-- Each source GUID is followed by its count.
 			local sources = { GetLootSourceInfo(slot) }
 			for index = 1, #sources, 2 do
 				local kind, id = toolkit.GUID(sources[index])
-				if id and (kind == "Creature" or kind == "Vehicle") then Add(looted[item], id) end
+				if id and (kind == "Creature" or kind == "Vehicle") then Add(loot.creatures, id) end
 			end
 		end
 	end
