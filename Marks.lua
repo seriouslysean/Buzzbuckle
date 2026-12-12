@@ -194,9 +194,6 @@ local function MakePortraitMark()
 	portraitMark = CreateFrame("Frame", nil, UIParent)
 	MakeMark(portraitMark)
 	portraitMark:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	portraitMark:SetFrameStrata(TargetFrame:GetFrameStrata())
-	-- Above the target frame's own art, which covers the portrait ring.
-	portraitMark:SetFrameLevel((tonumber(TargetFrame:GetFrameLevel()) or 0) + PORTRAIT_LEVEL)
 	portraitMark:Hide()
 	PlacePortrait()
 end
@@ -205,9 +202,19 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
+	-- The target frame is a top-level one, which the client raises when it shows, so its level is read each time. The mark
+	-- sits above its art, which covers the portrait ring.
+	portraitMark:SetFrameStrata(TargetFrame:GetFrameStrata())
+	portraitMark:SetFrameLevel((tonumber(TargetFrame:GetFrameLevel()) or 0) + PORTRAIT_LEVEL)
 	local want, kind = Wanted("target")
 	Paint(portraitMark, kind)
 	portraitMark:SetShown(TargetFrame:IsShown() and want)
+	-- question portrait mark: when the target is needed, is the mark shown, and above the target frame?
+	if want then
+		toolkit:Trace(ns.module, "portrait mark", "shown", portraitMark:IsVisible(), "frame_shown", TargetFrame:IsShown(),
+			"level", portraitMark:GetFrameLevel(), "frame_level", TargetFrame:GetFrameLevel(), "strata", portraitMark:GetFrameStrata(),
+			"left", portraitMark:GetLeft(), "top", portraitMark:GetTop(), "scale", (portraitMark:GetScale()))
+	end
 	if ns.Perf then ns.Perf("target read", started) end
 end
 

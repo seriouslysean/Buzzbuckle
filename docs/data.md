@@ -11,7 +11,7 @@
 ## How it learns
 
 1. Read each loot window's items, good for 3 seconds, and the creatures they came from (`GetLootSourceInfo`).
-2. When a quest's item count rises, take the looted item the bags now hold exactly as many of.
+2. When a quest's item count rises, wait a second for the bags to catch up. Then take the looted item the bags now hold exactly as many of.
 3. Learn nothing when two items match. A later drop tells them apart.
 4. Skip the seed's `common` items.
 5. Drop at login what a newer seed covers.

@@ -10,6 +10,7 @@ local needed = {} -- creature ID to true, for the items still short
 local progress = {} -- quest ID to each item objective's count, as last read
 local looted = {} -- item ID to when it was last looted and the creature IDs it came from
 local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
+local SETTLE_SECONDS = 1 -- the quest's count can rise before the bags' does, and another looted item matches meanwhile
 
 local function Add(list, value)
 	if tContains(list, value) then return false end
@@ -19,7 +20,9 @@ end
 
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
 -- teach nothing: a later drop tells them apart.
-local function Learn(questID, objective)
+local function Learn(questID, index)
+	local objective = (C_QuestLog.GetQuestObjectives(questID) or {})[index]
+	if not objective then return end
 	local item
 	local recent, matches = 0, 0
 	for candidate, loot in pairs(looted) do
@@ -55,7 +58,12 @@ local function ReadProgress(questID)
 	for index, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
 		if objective.type == "item" then
 			now[index] = objective.numFulfilled
-			if before[index] and before[index] < objective.numFulfilled then Learn(questID, objective) end
+			if before[index] and before[index] < objective.numFulfilled then
+				C_Timer.After(SETTLE_SECONDS, function()
+					Learn(questID, index)
+					ns.RefreshMarks()
+				end)
+			end
 			short = short or not objective.finished
 		end
 	end
