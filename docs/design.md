@@ -37,7 +37,7 @@
 
 - The target frame's own quest icon sits at the portrait's bottom (`Blizzard_UnitFrame/Mainline/TargetFrame.xml`, `QuestIcon`). It shows for quest bosses only.
 - Forever's plates show no quest mark.
-- The icons are the soft-target cursor atlases: `Crosshair_Attack_32`, `Crosshair_lootall_32`, `Crosshair_interact_32` and `Crosshair_Quest_32`.
+- The icons are the soft-target cursor atlases: `Crosshair_Attack_32`, `Crosshair_pickup_32`, `Crosshair_interact_32` and `Crosshair_Quest_32`.
 - The level box sits 5 off the health bar (`Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml`).
 
 ## Departs from Blizzard

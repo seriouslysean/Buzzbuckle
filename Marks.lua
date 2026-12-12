@@ -7,7 +7,7 @@ local toolkit = ns.toolkit
 -- Blizzard's cursor art in its own colors, from the size drawn for small use.
 local ICONS = {
 	kill = "Crosshair_Attack_32",
-	loot = "Crosshair_lootall_32",
+	loot = "Crosshair_pickup_32",
 	use = "Crosshair_interact_32",
 	unsure = "Crosshair_Quest_32",
 }
