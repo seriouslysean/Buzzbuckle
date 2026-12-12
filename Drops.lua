@@ -24,12 +24,12 @@ local function Learn(questID, objective)
 	if GetTime() - lootedAt > LOOT_SECONDS then return end
 	local item
 	for candidate in pairs(looted) do
-		if not seed.common[candidate] and C_Item.GetItemCount(candidate) == objective.numFulfilled then
+		if C_Item.GetItemCount(candidate) == objective.numFulfilled then
 			if item then return end
 			item = candidate
 		end
 	end
-	if not item or #looted[item] == 0 then return end
+	if not item or seed.common[item] or #looted[item] == 0 then return end
 	local learned = ns.db.learned
 	if not (seed.quests[questID] and seed.quests[questID][item]) then
 		learned.quests[questID] = learned.quests[questID] or {}
