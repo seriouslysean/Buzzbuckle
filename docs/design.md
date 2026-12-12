@@ -3,13 +3,14 @@
 ## What it does
 
 - Mark a unit the player's own active quests still need.
-- Show a tiny shape left of its nameplate.
-- Show the same shape on the target portrait's ring, top left.
-- Mark kill with a red triangle.
-- Mark loot with a light blue square.
-- Mark use with a gold circle.
-- Mark an unsure kind with a white diamond.
-- Edge each shape with a darker stroke of its own color, like the plate's level box.
+- Show a small icon left of its nameplate's health bar.
+- Mirror the level box on the right: same height, same gap.
+- Show the same icon on the target portrait's ring, top left.
+- Mark kill with the attack sword.
+- Mark loot with the loot bag.
+- Mark use with the interact gear.
+- Mark an unsure kind with the quest "!".
+- Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
 - Mark only the player's own needs. Party needs come later.
 - Say nothing in chat.
@@ -31,11 +32,11 @@
 
 - The target frame's own quest icon sits at the portrait's bottom (`Blizzard_UnitFrame/Mainline/TargetFrame.xml`, `QuestIcon`). It shows for quest bosses only.
 - Forever's plates show no quest mark.
-- The circle is `Interface\CharacterFrame\TempPortraitAlphaMask`, Blizzard's round mask.
-- Red is the hostile color. Gold is the quest color.
+- The icons are the soft-target cursor atlases: `Crosshair_Attack_32`, `Crosshair_lootall_32`, `Crosshair_interact_32` and `Crosshair_Quest_32`.
+- The level box sits 5 off the health bar, 3 above it and 2 below (`Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml`).
 
 ## Departs from Blizzard
 
 - A quest mark on every needed unit's plate and portrait. Blizzard marks none on Forever.
 - Approved 2026-12-09 ("Plate + target frame"). Size and place are pending in-game measurement.
-- A shape and color per kind, not a Blizzard icon. Approved 2026-12-11 ("shape + color, and we can keep them small and unobtrusive").
+- An icon per kind, in the level box's place on the left. Approved 2026-12-11 ("we're going to use blizzard icons. We need to use their colors").

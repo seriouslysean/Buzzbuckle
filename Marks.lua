@@ -1,22 +1,23 @@
 local _, ns = ...
 local toolkit = ns.toolkit
 
--- A tiny shape left of a unit's nameplate and at the target portrait while one of the player's own active quests
--- still needs that unit. The shape and color say what the quest wants of it (docs/design.md).
+-- A small icon left of a unit's nameplate and at the target portrait while one of the player's own active quests
+-- still needs that unit. The icon says what the quest wants of it (docs/design.md).
 
--- Kill is hostile red, loot a light blue that holds at 9 px, use the game's quest gold. Unsure stays neutral white.
-local LOOKS = {
-	kill = { shape = "triangle", color = { 1, 0.15, 0.1 } },
-	loot = { shape = "square", color = { 0.3, 0.7, 1 } },
-	use = { shape = "circle", color = { 1, 0.82, 0 } },
-	unsure = { shape = "diamond", color = { 1, 1, 1 } },
+-- Blizzard's cursor art in its own colors, from the size drawn for small use.
+local ICONS = {
+	kill = "Crosshair_Attack_32",
+	loot = "Crosshair_lootall_32",
+	use = "Crosshair_interact_32",
+	unsure = "Crosshair_Quest_32",
 }
 -- C_QuestLog.GetQuestObjectives types.
 local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
--- A hint, not a badge: sizes and offsets set by eye from the Deck mockups, to measure in game.
-local PLATE_SIZE = 9
-local PLATE_GAP = 2 -- between the mark and the health bar's left edge
-local PORTRAIT_SIZE = 9
+-- The plate's level box mirrored: its gap and its reach above and below the health bar
+-- (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml).
+local BOX_GAP, BOX_ABOVE, BOX_BELOW = 5, 3, 2
+local BAR_HEIGHT = 13 -- SMALL_HEALTH_BAR_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), when the bar's is hidden
+local PORTRAIT_SIZE = BAR_HEIGHT + BOX_ABOVE + BOX_BELOW
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
@@ -34,45 +35,15 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 	mark:SetParent(holder)
 end)
 
--- A white alpha circle Blizzard uses as a round mask (Blizzard_ObjectiveTracker, CircleMask).
-local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
--- The stroke is the fill's color darkened, like the plate's level box border.
-local STROKE_SHADE = 0.45
--- Vertex offsets per shape, as fractions of the side (UPPER_LEFT 1, LOWER_LEFT 2, UPPER_RIGHT 3, LOWER_RIGHT 4).
-local CORNERS = {
-	diamond = { { 1, 0.5, 0 }, { 2, 0, 0.5 }, { 3, 0, -0.5 }, { 4, -0.5, 0 } },
-	triangle = { { 1, 0.5, 0 }, { 3, -0.5, 0 } },
-}
-
-local function Shape(texture, shape, side)
-	for vertex = 1, 4 do texture:SetVertexOffset(vertex, 0, 0) end
-	if shape == "circle" then
-		texture:SetTexture(CIRCLE)
-	else
-		texture:SetColorTexture(1, 1, 1)
-	end
-	for _, corner in ipairs(CORNERS[shape] or {}) do
-		texture:SetVertexOffset(corner[1], corner[2] * side, corner[3] * side)
-	end
-end
-
--- The working build's preview (Preview.lua) sets ns.preview to a look to try on every live plate.
-local function Paint(mark, side, kind)
-	local look = ns.preview or LOOKS[kind] or LOOKS.unsure
-	local r, g, b = look.color[1], look.color[2], look.color[3]
-	Shape(mark.stroke, look.shape, side)
-	mark.stroke:SetVertexColor(r * STROKE_SHADE, g * STROKE_SHADE, b * STROKE_SHADE)
-	Shape(mark.icon, look.shape, side - 2)
-	mark.icon:SetVertexColor(r, g, b)
+-- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
+local function Paint(mark, kind)
+	mark.icon:SetAtlas(ICONS[ns.preview or kind] or ICONS.unsure)
 end
 
 local function MakeMark(mark)
 	if mark.icon then return end
-	mark.stroke = mark:CreateTexture(nil, "ARTWORK")
-	mark.stroke:SetAllPoints()
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
-	mark.icon:SetPoint("TOPLEFT", 1, -1)
-	mark.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	mark.icon:SetAllPoints()
 end
 
 local built = 0
@@ -158,10 +129,13 @@ end
 local function PlaceOnPlate(mark, plate)
 	local frame = plate.UnitFrame or plate
 	local bar = plate.UnitFrame and plate.UnitFrame.HealthBarsContainer and plate.UnitFrame.HealthBarsContainer.healthBar
+	local height = bar and bar:GetHeight()
+	height = toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
+	local side = height + BOX_ABOVE + BOX_BELOW
 	mark:SetParent(frame)
-	mark:SetSize(PLATE_SIZE, PLATE_SIZE)
+	mark:SetSize(side, side)
 	mark:ClearAllPoints()
-	mark:SetPoint("RIGHT", bar or frame, "LEFT", -PLATE_GAP, 0)
+	mark:SetPoint("RIGHT", bar or frame, "LEFT", -BOX_GAP, (BOX_ABOVE - BOX_BELOW) / 2)
 end
 
 function ns.UpdatePlate(unit)
@@ -178,7 +152,7 @@ function ns.UpdatePlate(unit)
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		PlaceOnPlate(mark, plate)
-		Paint(mark, PLATE_SIZE, kind)
+		Paint(mark, kind)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
@@ -219,7 +193,7 @@ function ns.UpdateTarget()
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
 	local want, kind = Wanted("target")
-	Paint(portraitMark, PORTRAIT_SIZE, kind)
+	Paint(portraitMark, kind)
 	portraitMark:SetShown(TargetFrame:IsShown() and want)
 	if ns.Perf then ns.Perf("target read", started) end
 end
