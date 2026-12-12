@@ -5,6 +5,7 @@ local toolkit = ns.toolkit
 -- some of those, and the player's own loot teaches the rest (docs/data.md).
 
 local seed = ns.QUEST_DROPS
+local active = {} -- quest ID to true, for the quests in the log
 local needed = {} -- creature ID to true, for the items still short
 local progress = {} -- quest ID to each item objective's count, as last read
 local looted = {} -- the last loot window: item ID to the creature IDs it came from
@@ -72,11 +73,30 @@ function ns.ReadDrops()
 	wipe(needed)
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
-		if info and not info.isHeader and ReadProgress(info.questID) then
-			NeedItems(seed.quests[info.questID])
-			NeedItems(ns.db.learned.quests[info.questID])
+		if info and not info.isHeader then active[info.questID] = true end
+	end
+	for questID in pairs(active) do
+		if not C_QuestLog.IsOnQuest(questID) then
+			active[questID], progress[questID] = nil, nil
+		elseif ReadProgress(questID) then
+			NeedItems(seed.quests[questID])
+			NeedItems(ns.db.learned.quests[questID])
 		end
 	end
+end
+
+-- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
+-- name the rest.
+local function FindKnown()
+	for _, quests in ipairs({ seed.quests, ns.db.learned.quests }) do
+		for questID in pairs(quests) do
+			if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+		end
+	end
+end
+
+local function Remember(questID)
+	if toolkit.Readable(questID) then active[questID] = true end
 end
 
 function ns.DropNeeded(unit)
@@ -109,6 +129,9 @@ toolkit:EventFrame(ns.module, {
 	LOOT_READY = ReadLoot,
 	LOOT_OPENED = ReadLoot,
 	LOOT_CLOSED = function() open = false end,
+	PLAYER_ENTERING_WORLD = FindKnown,
+	QUEST_ACCEPTED = Remember,
+	QUEST_WATCH_UPDATE = Remember,
 })
 
 -- What a newer seed covers leaves the saved data.

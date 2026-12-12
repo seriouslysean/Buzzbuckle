@@ -68,10 +68,21 @@ def main(argv):
     looters = {}
     for r in table(sql, "creature_template"):
         looters.setdefault(r["LootId"], []).append(int(r["Entry"]))
+    loot = list(table(sql, "creature_loot_template"))
+    # In a group, the rows with no chance of their own share what the others leave.
+    group_left, group_open = {}, {}
+    for r in loot:
+        if r["groupid"] != "0":
+            key, chance = (r["entry"], r["groupid"]), abs(float(r["ChanceOrQuestChance"]))
+            group_left[key] = group_left.get(key, 100) - chance
+            group_open[key] = group_open.get(key, 0) + (chance == 0)
     drops = {}
-    for r in table(sql, "creature_loot_template"):
+    for r in loot:
+        key, chance = (r["entry"], r["groupid"]), abs(float(r["ChanceOrQuestChance"]))
+        if chance == 0 and r["groupid"] != "0":
+            chance = max(0, group_left[key]) / group_open[key]
         # A negative minimum points at a shared loot table, which is how world drops are stored.
-        if int(r["mincountOrRef"]) > 0 and abs(float(r["ChanceOrQuestChance"])) >= MIN_CHANCE:
+        if int(r["mincountOrRef"]) > 0 and chance >= MIN_CHANCE:
             drops.setdefault(r["item"], set()).update(looters.get(r["entry"], []))
 
     quests, kept, wide = {}, set(), {}
