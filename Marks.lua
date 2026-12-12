@@ -139,7 +139,7 @@ local function Markable(unit)
 end
 
 -- A unit the player cannot attack wants an interaction first: talk, or a quest item used on it. One that then turns
--- hostile shows the sword, even for a drop, so the two steps read apart. Kept by creature ID for the session.
+-- hostile shows the sword, whatever the quest wants of it, so the two steps read apart. Kept by creature ID for the session.
 local interactFirst = {}
 local function Step(unit, kind)
 	local attackable = UnitCanAttack("player", unit)
@@ -149,7 +149,7 @@ local function Step(unit, kind)
 		if id then interactFirst[id] = true end
 		return "use"
 	end
-	return kind == "loot" and id and interactFirst[id] and "kill" or kind
+	return id and interactFirst[id] and "kill" or kind
 end
 
 local function Wanted(unit)

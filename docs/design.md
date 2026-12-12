@@ -10,7 +10,7 @@
 - Mark kill with the attack sword.
 - Mark loot with the loot bag.
 - Mark use with the interact gear.
-- Mark a needed unit the player cannot attack with the gear. Once it can be attacked, mark it with the sword, even for a drop ("we need to see the interact icon, then the kill icon", 2026-12-12).
+- Mark a needed unit the player cannot attack with the gear. Once it can be attacked, mark it with the sword, whatever the quest wants ("we need to see the interact icon, then the kill icon", 2026-12-12).
 - Mark an unsure kind with the quest "!".
 - Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
