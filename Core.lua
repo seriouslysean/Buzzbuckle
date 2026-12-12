@@ -9,7 +9,8 @@ ns.module = ns.toolkit:NewModule(addonName, "WARRIOR", "buzzbuckle")
 -- Saved data is read here only, once the game has loaded it: the kit runs the migrations (one function per
 -- schema step, in order) and fills the defaults.
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
-	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 1, migrations = {}, defaults = {} })
+	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 1, migrations = {}, defaults = { learned = { quests = {}, items = {} } } })
+	ns.PruneLearned()
 	ns.InitSettings()
 	-- Working builds only: the module's Troubleshooting.lua defines it inside its debug markers (docs/rules.md, "Working build").
 	if ns.StartWorkingLog then ns.StartWorkingLog() end

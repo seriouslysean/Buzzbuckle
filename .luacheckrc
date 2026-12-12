@@ -6,8 +6,9 @@ globals = { "BuzzbuckleDB", "SlashCmdList", "SLASH_BOLTGRIP1", "BINDING_HEADER_J
 max_line_length = false
 ignore = { "21./self", "212" }
 read_globals = {
-	"EventUtil", "GENERAL", "LibStub", "Enum", "CreateFrame", "CreateFramePool", "C_NamePlate", "C_QuestLog", "C_Item", "wipe",
+	"EventUtil", "GENERAL", "LibStub", "Enum", "CreateFrame", "CreateFramePool", "C_NamePlate", "C_QuestLog", "C_Item", "wipe", "tContains", "GetNumLootItems", "GetLootSlotLink", "GetLootSourceInfo",
 	"C_TooltipInfo", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
-	"UnitIsTapDenied", "UnitCanAttack", "InCombatLockdown", "debugprofilestop", "UIParent",
+	"UnitIsTapDenied", "UnitCanAttack", "InCombatLockdown", "debugprofilestop", "GetTime", "UIParent",
 }
 files["tests"] = { std = "+busted" }
+-- undocumented: GetLootSourceInfo, the creature a looted item came from is read from it in play (Drops.lua)

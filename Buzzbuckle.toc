@@ -18,6 +18,7 @@ Locales\enUS.lua
 Core.lua
 Settings.lua
 Data\QuestDrops.lua
+Drops.lua
 Marks.lua
 Troubleshooting.lua
 Preview.lua

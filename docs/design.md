@@ -25,6 +25,7 @@
 - Call the kind unsure when those objectives differ in kind.
 - Map `monster` to kill, `item` to loot, and `object` and `event` to use.
 - Add mobs that drop an ordinary item the quest still lacks, by creature ID from `Data/QuestDrops.lua`. The client gives their tooltip no quest line (quest 555, creature 2408, build 71346).
+- Learn the rest from the player's own loot, the new quests above all ([data.md](data.md)). Approved 2026-12-11 ("learning while you play").
 - Leave out items that drop almost everywhere, such as cloth.
 - Show loot when a mob is needed for both a kill and a drop: it must die to be looted. Approved 2026-12-11 ("Bag only").
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.
