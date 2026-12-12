@@ -20,9 +20,10 @@ end
 
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
 -- teach nothing: a later drop tells them apart.
-local function Learn(questID, index)
+local function Learn(questID, index, count)
 	local objective = (C_QuestLog.GetQuestObjectives(questID) or {})[index]
-	if not objective then return end
+	-- A count that rose again is read after its own wait.
+	if not objective or objective.numFulfilled ~= count then return end
 	local item
 	local recent, matches = 0, 0
 	for candidate, loot in pairs(looted) do
@@ -60,7 +61,7 @@ local function ReadProgress(questID)
 			now[index] = objective.numFulfilled
 			if before[index] and before[index] < objective.numFulfilled then
 				C_Timer.After(SETTLE_SECONDS, function()
-					Learn(questID, index)
+					Learn(questID, index, objective.numFulfilled)
 					ns.RefreshMarks()
 				end)
 			end
