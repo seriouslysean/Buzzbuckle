@@ -20,7 +20,7 @@ local PORTRAIT_SIZE = BAR_HEIGHT
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
-local PORTRAIT_LEVEL = 10
+local POUCH_SCALE = 0.75 -- the pouch is solid where the other icons are thin, so at full height it looks bigger
 local CORNER_Y = 1 -- 1 sits above the center. A bottom-left build to compare lives on its own branch.
 -- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
 local PREBUILT, PER_FRAME = 20, 4
@@ -35,8 +35,11 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 end)
 
 -- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
-local function Paint(mark, kind)
-	mark.icon:SetAtlas(ICONS[ns.preview or kind] or ICONS.unsure)
+local function Paint(mark, kind, height)
+	kind = ns.preview or kind
+	local side = kind == "loot" and height * POUCH_SCALE or height
+	mark:SetSize(side, side)
+	mark.icon:SetAtlas(ICONS[kind] or ICONS.unsure)
 end
 
 local function MakeMark(mark)
@@ -144,15 +147,14 @@ local function PlaceOnPlate(mark, plate)
 	local frame = plate.UnitFrame or plate
 	local bar = plate.UnitFrame and plate.UnitFrame.HealthBarsContainer and plate.UnitFrame.HealthBarsContainer.healthBar
 	local height = bar and bar:GetHeight()
-	local side = toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
 	mark:SetParent(frame)
-	mark:SetSize(side, side)
 	mark:ClearAllPoints()
 	-- The elite icon and the raid icon stand left of the bar and close up when hidden. Blizzard hangs its buff list on them
 	-- the same way (Blizzard_NamePlates/Blizzard_NamePlates.xml, BuffListFrame). On a name-only plate they sit above the name.
 	local icons = frame.ClassificationFrame
 	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
 	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT", -BOX_GAP, 0)
+	return toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
 end
 
 function ns.UpdatePlate(unit)
@@ -168,8 +170,7 @@ function ns.UpdatePlate(unit)
 			plateMarks[plate] = mark
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
-		PlaceOnPlate(mark, plate)
-		Paint(mark, kind)
+		Paint(mark, kind, PlaceOnPlate(mark, plate))
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
@@ -197,7 +198,10 @@ end
 local function MakePortraitMark()
 	portraitMark = CreateFrame("Frame", nil, UIParent)
 	MakeMark(portraitMark)
-	portraitMark:SetSize(PORTRAIT_SIZE, PORTRAIT_SIZE)
+	-- The client raises the target frame, a LOW top-level one, past the level it reports, so the mark takes the next
+	-- strata, at the bottom of it and under every window.
+	portraitMark:SetFrameStrata("MEDIUM")
+	portraitMark:SetFrameLevel(1)
 	portraitMark:Hide()
 	PlacePortrait()
 end
@@ -206,17 +210,14 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	-- The target frame is a top-level one, which the client raises when it shows, so its level is read each time. The mark
-	-- sits above its art, which covers the portrait ring.
-	portraitMark:SetFrameStrata(TargetFrame:GetFrameStrata())
-	portraitMark:SetFrameLevel((tonumber(TargetFrame:GetFrameLevel()) or 0) + PORTRAIT_LEVEL)
 	local want, kind = Wanted("target")
-	Paint(portraitMark, kind)
+	Paint(portraitMark, kind, PORTRAIT_SIZE)
 	portraitMark:SetShown(TargetFrame:IsShown() and want)
 	-- question portrait mark: when the target is needed, is the mark shown, and above the target frame?
 	if want then
 		toolkit:Trace(ns.module, "portrait mark", "shown", portraitMark:IsVisible(), "frame_shown", TargetFrame:IsShown(),
-			"level", portraitMark:GetFrameLevel(), "frame_level", TargetFrame:GetFrameLevel(), "strata", portraitMark:GetFrameStrata(),
+			"strata", portraitMark:GetFrameStrata(), "frame_strata", TargetFrame:GetFrameStrata(), "frame_level", TargetFrame:GetFrameLevel(),
+			"frame_raised", TargetFrame:GetRaisedFrameLevel(),
 			"left", portraitMark:GetLeft(), "top", portraitMark:GetTop(), "scale", (portraitMark:GetScale()))
 	end
 	if ns.Perf then ns.Perf("target read", started) end
