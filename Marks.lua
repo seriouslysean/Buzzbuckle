@@ -89,10 +89,17 @@ local function QuestKind(questID, required)
 	return kind
 end
 
+-- A mob must die to be looted, so loot stands for both. A known kind beats an unsure one.
+local RANK = { loot = 3, kill = 2, use = 1 }
+local function Stronger(a, b)
+	return (RANK[b] or 0) > (RANK[a] or 0) and b or a
+end
+
 local function TooltipNeed(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
 	local player, ours, questID = UnitGUID("player"), true, nil
+	local need, needed = false, nil
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
 		if not toolkit.Readable(kind) then return Related(unit) end
@@ -103,10 +110,12 @@ local function TooltipNeed(unit)
 			ours = line.guid == nil or line.guid == player
 		elseif kind == LINE.QuestObjective and ours then
 			if Hidden(line.completed) then return Related(unit) end
-			if line.completed == false then return true, "tooltip", QuestKind(questID, line.numRequired) end
+			if line.completed == false then
+				need, needed = true, Stronger(needed, QuestKind(questID, line.numRequired))
+			end
 		end
 	end
-	return false, "tooltip"
+	return need, "tooltip", needed
 end
 
 -- The client names no quest on a mob that drops an ordinary item, such as meat, so those come from Data/QuestDrops.lua.
@@ -137,11 +146,9 @@ local function ReadDropsNeeded()
 end
 
 function ns.OwnNeed(unit)
-	local need, source, kind = TooltipNeed(unit)
-	if need then return need, source, kind end
 	local _, id = toolkit.GUID(UnitGUID(unit))
 	if id and dropsNeeded[id] then return true, "drops", "loot" end
-	return need, source, kind
+	return TooltipNeed(unit)
 end
 
 -- Players, objects and the dead are never marked: a corpse's loot has the game's own sparkle.
