@@ -21,6 +21,7 @@
 - Count an objective line with `completed` false as a need.
 - Skip lines under a `QuestPlayer` line for another player.
 - Take the kind from the quest's unfinished objectives in `C_QuestLog.GetQuestObjectives`, by the `QuestTitle` line's `id`.
+- Keep only the objectives that need the same count as the tooltip line (`numRequired`).
 - Call the kind unsure when those objectives differ in kind.
 - Map `monster` to kill, `item` to loot, and `object` and `event` to use.
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.

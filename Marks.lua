@@ -73,13 +73,14 @@ local function Related(unit)
 	return toolkit.Readable(related) and related == true, "related"
 end
 
--- A unit's tooltip lists only the objectives that unit counts for, so a line cannot be matched to its objective by
--- place. The quest's unfinished objectives give the kind when they all share one, else it is unsure.
-local function QuestKind(questID)
-	if not toolkit.Readable(questID) or not questID then return nil end
+-- A tooltip line does not say which objective it is, so the count it needs picks out the quest's unfinished objectives
+-- that could be it. The kind is unsure unless they all share one.
+local function QuestKind(questID, required)
+	if not toolkit.Readable(questID) then return nil end
+	if not toolkit.Readable(required) then required = nil end
 	local kind
 	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
-		if not objective.finished then
+		if not objective.finished and (not required or objective.numRequired == required) then
 			local this = KINDS[objective.type]
 			if not this or (kind and kind ~= this) then return nil end
 			kind = this
@@ -102,7 +103,7 @@ function ns.OwnNeed(unit)
 			ours = line.guid == nil or line.guid == player
 		elseif kind == LINE.QuestObjective and ours then
 			if Hidden(line.completed) then return Related(unit) end
-			if line.completed == false then return true, "tooltip", QuestKind(questID) end
+			if line.completed == false then return true, "tooltip", QuestKind(questID, line.numRequired) end
 		end
 	end
 	return false, "tooltip"
