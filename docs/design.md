@@ -8,6 +8,7 @@
 - Put each icon's visual weight, not its edges, on the level box's middle.
 - Size each icon by its drawn part and not its square (`ART`, measured from the art). Asked 2026-12-12 ("consider any margin or padding on the images to equalize them properly").
 - Keep each icon's own shape. Never stretch one.
+- Leave the pouch's rough edge. The game shrinks Blizzard's 32 texel art without averaging, and the white in its clear texels leaks in. Shipping cleaned copies and drawing four soft copies were both turned down (2026-12-13).
 - Mirror the level box's gap on the right, border to border. Keep the gap inside the mark: a hidden elite or raid icon collapses, and an offset from it is lost (Deck, 2026-12-12).
 - Stand left of the elite, rare and raid icons when one shows ("we need to pad more when an elite frame is there", 2026-12-12).
 - Keep the same visible gap beside an elite or rare icon (`ELITE_GAP`). It measured 10 px there and 8 at the level box (Deck, 2026-12-13).
