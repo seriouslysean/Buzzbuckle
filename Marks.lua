@@ -194,13 +194,21 @@ local function Step(unit, kind)
 	return id and interactFirst[id] and "kill" or kind
 end
 
+-- A mob someone outside the group tagged gives the player no kill and no loot. UNIT_FACTION fires when that changes.
+local function TaggedByOthers(unit)
+	local denied = UnitIsTapDenied(unit)
+	return toolkit.Readable(denied) and denied
+end
+
 -- place is the option for where the mark goes. One that is off costs no read.
 local function Wanted(unit, place)
 	if ns.db.enabled == false or ns.db[place] == false or not Markable(unit) then return false end
 	if ns.preview then return true, nil, ns.previewFriend end
 	local need, _, kind, friend = ns.Need(unit)
 	if not need then return false end
-	return true, Step(unit, kind), friend
+	kind = Step(unit, kind)
+	if (kind == "kill" or kind == "loot") and TaggedByOthers(unit) then return false end
+	return true, kind, friend
 end
 
 local function PlaceOnPlate(mark, plate)

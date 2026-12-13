@@ -21,6 +21,7 @@
 - Mark an unsure kind with the quest "!".
 - Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
+- Hide the sword and the pouch on a mob someone outside the group tagged. Keep the gear and the "!" ("Another tagged mob prevents all looting in forever, classic rules", 2026-12-13).
 - Mark a mob only a party member needs with the same icon at 50% opacity. The shape says what to do, the strength says who it is for. Approved 2026-12-13.
 - Show only the player's own need when both need it.
 - Give it its own checkbox, on by default.
