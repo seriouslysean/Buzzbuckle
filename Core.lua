@@ -13,10 +13,23 @@ migrations[2] = function(db)
 	db.learned = nil
 end
 
+-- Each learned fact keeps how often it was seen. An older match has no objective, so it stands alone under its own item.
+migrations[3] = function(db)
+	local learned = db.learned or {}
+	for _, wants in pairs(learned.quests or {}) do
+		for item, need in pairs(wants) do wants[item] = { need = need, seen = 1, objective = -item } end
+	end
+	for item, list in pairs(learned.items or {}) do
+		local creatures = {}
+		for _, creature in ipairs(list) do creatures[creature] = 1 end
+		learned.items[item] = creatures
+	end
+end
+
 -- Saved data is read here only, once the game has loaded it: the kit runs the migrations (one function per
 -- schema step, in order) and fills the defaults.
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
-	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 2, migrations = migrations, defaults = { learned = { quests = {}, items = {} } } })
+	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 3, migrations = migrations, defaults = { learned = { quests = {}, items = {} } } })
 	ns.PruneLearned()
 	local started = ns.Perf and debugprofilestop()
 	ns.InitSettings()

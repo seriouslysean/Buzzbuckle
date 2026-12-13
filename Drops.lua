@@ -2,20 +2,84 @@ local _, ns = ...
 local toolkit = ns.toolkit
 
 -- The client names no quest on a mob that drops an ordinary item, such as meat. A small seed (Data/QuestDrops.lua) knows
--- some of those, and the player's own loot teaches the rest (docs/data.md).
+-- some of those, and play teaches the rest (docs/data.md).
 
 local seed = ns.QUEST_DROPS
 local active = {} -- quest ID to true, for the quests in the log
 local needed = {} -- creature ID to true, for the items still short
+local known = {} -- item ID to true, for every item the active quests are known to want
 local progress = {} -- quest ID to each item objective's count, as last read
-local looted = {} -- item ID to when it was last looted and the creature IDs it came from
+local looted = {} -- item ID to when it was last looted and its bodies, as GUID to creature ID
+local counted = {} -- body GUID and item ID to true: a window is read more than once
+local seedWants, seedCreatures = {}, {} -- the seed's rows for the active quests, unpacked
 local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
 local SETTLE_SECONDS = 1 -- the quest's count can rise before the bags' does, and another looted item matches meanwhile
 
-local function Add(list, value)
-	if tContains(list, value) then return false end
-	table.insert(list, value)
-	return true
+-- A seed row, "ID=value,value" on a line of its own with its values in base 36. The text opens with a line end.
+local function Row(text, id)
+	return text:match("\n" .. id .. "=([^\n]*)") or ""
+end
+
+-- Item ID to how many, for what the seed says a quest asks for.
+local function SeedWants(questID)
+	local wants = seedWants[questID]
+	if not wants then
+		wants = {}
+		for item, count in Row(seed.quests, questID):gmatch("(%w+):(%w+)") do wants[tonumber(item, 36)] = tonumber(count, 36) end
+		seedWants[questID] = wants
+	end
+	return wants
+end
+
+-- Creature ID to true, for what the seed says drops an item.
+local function SeedCreatures(item)
+	local creatures = seedCreatures[item]
+	if not creatures then
+		creatures = {}
+		for creature in Row(seed.items, item):gmatch("%w+") do creatures[tonumber(creature, 36)] = true end
+		seedCreatures[item] = creatures
+	end
+	return creatures
+end
+
+-- The client links a quest-bound item to its mobs itself, and cloth drops everywhere, so neither is saved.
+local function Ordinary(item)
+	return not seed.common[item] and select(14, C_Item.GetItemInfo(item)) ~= Enum.ItemBind.Quest
+end
+
+-- The learned items to trust for a quest. The hand-in window names them for certain, and then they are the only ones. The
+-- rest are matches by count, so an objective with several takes the one seen most, and a tie takes none.
+local function LearnedWants(questID)
+	local best, tied, wants, sure = {}, {}, {}, {}
+	for item, want in pairs(ns.db.learned.quests[questID] or {}) do
+		if want.sure then
+			sure[item] = want.need
+		else
+			local other = best[want.objective]
+			if not other or want.seen > other.want.seen then
+				best[want.objective], tied[want.objective] = { item = item, want = want }, nil
+			elseif want.seen == other.want.seen then
+				tied[want.objective] = true
+			end
+		end
+	end
+	if next(sure) then return sure end
+	for objective, pick in pairs(best) do
+		if not tied[objective] then wants[pick.item] = pick.want.need end
+	end
+	return wants
+end
+
+-- The loot window names the item and the body it came from, so this is a fact, whatever quest wants the item.
+local function Credit(item, guid, creature)
+	local key = guid .. ":" .. item
+	if counted[key] or not Ordinary(item) or SeedCreatures(item)[creature] then return end
+	counted[key] = true
+	local creatures = ns.db.learned.items[item] or {}
+	ns.db.learned.items[item] = creatures
+	creatures[creature] = (creatures[creature] or 0) + 1
+	-- question drop learned: which mobs does play teach for an item, and how often does each drop it?
+	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature])
 end
 
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
@@ -35,22 +99,21 @@ local function Learn(questID, index, count)
 		end
 	end
 	-- question drop unsure: when a quest item's count rises, why did the loot teach nothing?
-	if matches ~= 1 or seed.common[item] or #looted[item].creatures == 0 then
+	if matches ~= 1 or not Ordinary(item) or not next(looted[item].bodies) then
 		return toolkit:Trace(ns.module, "drop unsure", "quest", questID, "have", objective.numFulfilled, "recent", recent,
-			"matches", matches, "item", item, "creatures", item and #looted[item].creatures)
+			"matches", matches, "item", item)
 	end
-	local learned = ns.db.learned
-	if not (seed.quests[questID] and seed.quests[questID][item]) then
-		learned.quests[questID] = learned.quests[questID] or {}
-		learned.quests[questID][item] = objective.numRequired
+	if not SeedWants(questID)[item] then
+		local quest = ns.db.learned.quests[questID] or {}
+		ns.db.learned.quests[questID] = quest
+		local want = quest[item] or { seen = 0 }
+		quest[item] = want
+		want.objective, want.need, want.seen = index, objective.numRequired, want.seen + 1
+		want.build = select(2, GetBuildInfo())
+		-- question want learned: which item does play match to an objective, and does a later match disagree?
+		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
 	end
-	for _, creature in ipairs(looted[item].creatures) do
-		if not tContains(seed.items[item] or {}, creature) then
-			learned.items[item] = learned.items[item] or {}
-			local new = Add(learned.items[item], creature)
-			toolkit:Trace(ns.module, "drop learned", "quest", questID, "item", item, "creature", creature, "new", new)
-		end
-	end
+	for guid, creature in pairs(looted[item].bodies) do Credit(item, guid, creature) end
 end
 
 -- Whether the quest still lacks an item. A count that rose since the last read is a chance to learn.
@@ -73,28 +136,31 @@ local function ReadProgress(questID)
 end
 
 -- Two items of one quest can need the same count, so the bags say which is short, not the objective.
-local function NeedItems(wants)
-	for item, count in pairs(wants or {}) do
-		if C_Item.GetItemCount(item) < count then
-			for _, drops in ipairs({ seed.items, ns.db.learned.items }) do
-				for _, creature in ipairs(drops[item] or {}) do needed[creature] = true end
-			end
+local function NeedItems(wants, short)
+	for item, count in pairs(wants) do
+		known[item] = true
+		if short and C_Item.GetItemCount(item) < count then
+			for creature in pairs(SeedCreatures(item)) do needed[creature] = true end
+			for creature in pairs(ns.db.learned.items[item] or {}) do needed[creature] = true end
 		end
 	end
 end
 
 function ns.ReadDrops()
 	wipe(needed)
+	wipe(known)
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader then active[info.questID] = true end
 	end
 	for questID in pairs(active) do
 		if not C_QuestLog.IsOnQuest(questID) then
-			active[questID], progress[questID] = nil, nil
-		elseif ReadProgress(questID) then
-			NeedItems(seed.quests[questID])
-			NeedItems(ns.db.learned.quests[questID])
+			active[questID], progress[questID], seedWants[questID] = nil, nil, nil
+			wipe(seedCreatures)
+		else
+			local short = ReadProgress(questID)
+			NeedItems(SeedWants(questID), short)
+			NeedItems(LearnedWants(questID), short)
 		end
 	end
 end
@@ -102,10 +168,12 @@ end
 -- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
 -- name the rest.
 local function FindKnown()
-	for _, quests in ipairs({ seed.quests, ns.db.learned.quests }) do
-		for questID in pairs(quests) do
-			if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
-		end
+	for id in seed.quests:gmatch("\n(%d+)=") do
+		local questID = tonumber(id)
+		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+	end
+	for questID in pairs(ns.db.learned.quests) do
+		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
 	end
 end
 
@@ -128,16 +196,49 @@ local function ReadLoot()
 		if item then
 			-- Bodies looted in a row open the next window before the first one's count rises, so its items are kept.
 			local loot = looted[item]
-			if not loot or now - loot.at > LOOT_SECONDS then loot = { creatures = {} } end
+			if not loot or now - loot.at > LOOT_SECONDS then loot = { bodies = {} } end
 			loot.at, looted[item] = now, loot
 			-- Each source GUID is followed by its count.
 			local sources = { GetLootSourceInfo(slot) }
 			for index = 1, #sources, 2 do
 				local kind, id = toolkit.GUID(sources[index])
-				if id and (kind == "Creature" or kind == "Vehicle") then Add(loot.creatures, id) end
+				if id and (kind == "Creature" or kind == "Vehicle") then
+					loot.bodies[sources[index]] = id
+					if known[item] then Credit(item, sources[index], id) end
+				end
 			end
 		end
 	end
+end
+
+-- The hand-in window lists a quest's items by ID, the one place the client does, so it settles every match by count. One
+-- item that is not ready leaves the quest as it was.
+local function ReadHandIn()
+	local questID = GetQuestID()
+	if not toolkit.Readable(questID) or not C_QuestLog.IsOnQuest(questID) then return end
+	local wants = {}
+	for index = 1, GetNumQuestItems() do
+		if GetQuestItemInfoLootType("required", index) == 0 then -- an item, not a currency
+			local link, _, _, count = GetQuestItemLink("required", index), GetQuestItemInfo("required", index)
+			local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
+			if not item then return end
+			wants[item] = count
+		end
+	end
+	if not next(wants) then return end
+	-- question hand in: does the window name a quest's items by ID, and do they differ from the seed or a match by count?
+	for item, count in pairs(wants) do
+		toolkit:Trace(ns.module, "hand in", "quest", questID, "item", item, "need", count, "seed", SeedWants(questID)[item],
+			"learned", (ns.db.learned.quests[questID] or {})[item] ~= nil)
+	end
+	local quest = {}
+	for item, count in pairs(wants) do
+		if Ordinary(item) and not SeedWants(questID)[item] then
+			local old = (ns.db.learned.quests[questID] or {})[item]
+			quest[item] = { need = count, seen = old and old.seen or 0, sure = true, build = select(2, GetBuildInfo()) }
+		end
+	end
+	ns.db.learned.quests[questID] = next(quest) and quest or nil
 end
 
 toolkit:EventFrame(ns.module, {
@@ -146,19 +247,20 @@ toolkit:EventFrame(ns.module, {
 	PLAYER_ENTERING_WORLD = FindKnown,
 	QUEST_ACCEPTED = Remember,
 	QUEST_WATCH_UPDATE = Remember,
+	QUEST_PROGRESS = ReadHandIn,
 })
 
 -- What a newer seed covers leaves the saved data.
 function ns.PruneLearned()
 	local learned = ns.db.learned
 	for item, creatures in pairs(learned.items) do
-		for index = #creatures, 1, -1 do
-			if tContains(seed.items[item] or {}, creatures[index]) then table.remove(creatures, index) end
-		end
-		if #creatures == 0 then learned.items[item] = nil end
+		for creature in pairs(SeedCreatures(item)) do creatures[creature] = nil end
+		if not next(creatures) then learned.items[item] = nil end
 	end
 	for questID, wants in pairs(learned.quests) do
-		for item in pairs(seed.quests[questID] or {}) do wants[item] = nil end
+		for item in pairs(SeedWants(questID)) do wants[item] = nil end
 		if not next(wants) then learned.quests[questID] = nil end
 	end
+	wipe(seedCreatures)
+	wipe(seedWants)
 end

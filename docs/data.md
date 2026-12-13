@@ -2,22 +2,38 @@
 
 ## Quest drops
 
+The order is the game's own data, then the seed, then play ("infer as much as possible from game data, fill only where we need to, save and share", 2026-12-12).
+
 - Seed: `Data/QuestDrops.lua` (`ns.QUEST_DROPS`), shipped, made by `tools/quest_drops.py`. It holds only ordinary items the client names no quest for.
-- Learned: `BuzzbuckleDB.learned`, account-wide, what the player's loot showed and the seed lacks.
-  - `quests[quest ID][item ID]`: how many the quest asks for.
-  - `items[item ID]`: the creature IDs it came from.
-- Both hold IDs only.
+  - It is text. `Drops.lua` unpacks the rows of the quests in the log and drops them when the quest goes.
+  - Measured on the Mac in LuaJIT, 2026-12-12: 27 KB of memory, against 174 KB as tables.
+- Learned: `BuzzbuckleDB.learned`, account-wide, what play showed and the seed lacks.
+  - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `build` the client build that last taught it.
+  - `items[item ID][creature ID]`: how many bodies gave it.
+- Both hold IDs and counts only.
+- Never match an item by its name: names are localized ("It can't use names, it has to be ids only due to localization", 2026-12-12).
 
 ## How it learns
 
-1. Read each loot window's items, good for 3 seconds, and the creatures they came from (`GetLootSourceInfo`).
-2. When a quest's item count rises, wait a second for the bags to catch up. Then take the looted item the bags now hold exactly as many of.
-3. Learn nothing when two items match. A later drop tells them apart.
-4. Skip the seed's `common` items.
-5. Drop at login what a newer seed covers.
+Two facts, kept apart, since one is certain and one is a match.
+
+A creature drops an item.
+
+1. Read each loot window's items and the bodies they came from (`GetLootSourceInfo`).
+2. Count the creature when an active quest is known to want the item. Count each body once.
+
+A quest wants an item.
+
+1. When a quest's item count rises, wait a second for the bags to catch up. Then take the item looted in the last 3 seconds that the bags now hold exactly as many of.
+2. Learn nothing when two items match. A later drop tells them apart.
+3. When an objective has matched several items, use the one seen most. Use none on a tie.
+4. When the hand-in window opens (`QUEST_PROGRESS`), take the items it lists. It is the one place the client gives their IDs. They replace every match.
+
+Save neither the seed's `common` items nor quest-bound ones, which the client links to their mobs itself. Drop at login what a newer seed covers.
 
 ## Known gaps
 
 - A mob is marked only after it has dropped the item once. A seeded mob is marked from the start.
 - An item won by a roll arrives after its loot window, so it may teach nothing.
 - The quest log hides quests under a header collapsed since login. One with no known drop is first seen when its count rises, so that rise teaches nothing. Reach: a new quest in a collapsed zone that asks for one item. Fix on: a missed drop in a log. The fix saves each character's active quests.
+- A quest-bound item the client fails to link is never learned. In WotLK sniff data 16 of 753 are unlinked. Never seen on Forever. Fix on: a needed mob with no mark whose item is quest-bound.
