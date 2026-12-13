@@ -52,7 +52,7 @@ end
 -- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
 local function UnitRead(unit, why)
 	local started = debugprofilestop()
-	local need, source, kind = ns.OwnNeed(unit)
+	local need, source, kind = ns.Need(unit)
 	local ms = debugprofilestop() - started
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	toolkit:Trace(ns.module, "unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
@@ -147,8 +147,8 @@ function handlers.QUEST_REMOVED(questID) QuestChanged("removed", questID) end
 function handlers.QUEST_TURNED_IN(questID) QuestChanged("turned in", questID) end
 function handlers.QUEST_WATCH_UPDATE(questID) QuestChanged("watch", questID) end
 function handlers.UNIT_QUEST_LOG_CHANGED(unit)
-	if unit ~= "player" then return end
 	QuestChanged("unit log", unit)
+	if unit ~= "player" and not unit:find("^party%d") then return end
 	Shown("event")
 	nextFrame()
 end

@@ -21,7 +21,9 @@
 - Mark an unsure kind with the quest "!".
 - Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
-- Mark only the player's own needs. Party needs come later.
+- Mark a mob only a party member needs with the same icon at 50% opacity. The shape says what to do, the strength says who it is for. Approved 2026-12-13.
+- Show only the player's own need when both need it.
+- Give it its own checkbox, on by default.
 - Say one line in chat the first time the player's own loot shows that a kind of mob drops an item a quest wants, behind "Show Chat Alerts". Approved 2026-12-12 ("New quest drops").
 - Say nothing for a drop the seed already holds.
 - Give no switch per kind of mark. Decided 2026-12-12 ("No, keep it small").
@@ -30,7 +32,10 @@
 
 - Read the unit's tooltip data with `C_TooltipInfo.GetUnit`.
 - Count an objective line with `completed` false as a need.
-- Skip lines under a `QuestPlayer` line for another player.
+- Count an unfinished line under another player's `QuestPlayer` line as a party member's need.
+- Take its kind from the player's own copy of the quest, finished objectives too. Mark it unsure when the client knows nothing of the quest.
+- Leave out a party member's ordinary-item drops. The client lists nobody for them.
+- Read shown plates again when a party member's quest log or the group changes.
 - Take the kind from the quest's unfinished objectives in `C_QuestLog.GetQuestObjectives`, by the `QuestTitle` line's `id`.
 - Keep only the objectives that need the same count as the tooltip line (`numRequired`).
 - Call the kind unsure when those objectives differ in kind.

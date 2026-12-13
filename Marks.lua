@@ -35,6 +35,7 @@ local BOX_RAISE = 0.5
 local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), before the plate size setting scales it
 local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10
 local PORTRAIT_SIZE = 13
+local FRIEND_ALPHA = 0.5 -- on a mark only a friend needs
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
@@ -105,13 +106,14 @@ local function Related(unit)
 end
 
 -- A tooltip line does not say which objective it is, so the count it needs picks out the quest's unfinished objectives
--- that could be it. The kind is unsure unless they all share one.
-local function QuestKind(questID, required)
+-- that could be it. The kind is unsure unless they all share one. A friend may still need one the player has finished. The
+-- client may know nothing of a quest the player is not on, which leaves the kind unsure.
+local function QuestKind(questID, required, friend)
 	if not toolkit.Readable(questID) then return nil end
 	if not toolkit.Readable(required) then required = nil end
 	local kind
 	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
-		if not objective.finished and (not required or objective.numRequired == required) then
+		if (friend or not objective.finished) and (not required or objective.numRequired == required) then
 			local this = KINDS[objective.type]
 			if not this or (kind and kind ~= this) then return nil end
 			kind = this
@@ -126,11 +128,13 @@ local function Stronger(a, b)
 	return (RANK[b] or 0) > (RANK[a] or 0) and b or a
 end
 
+-- Whether the unit is needed, where that was read, the kind, and whether only a friend needs it. In a group the tooltip
+-- names each member over their objectives, the player too. The player's own need always wins.
 local function TooltipNeed(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
 	local player, ours, questID = UnitGUID("player"), true, nil
-	local need, needed = false, nil
+	local need, needed, friend, friendNeeded = false, nil, false, nil
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
 		if not toolkit.Readable(kind) then return Related(unit) end
@@ -139,17 +143,20 @@ local function TooltipNeed(unit)
 		elseif kind == LINE.QuestPlayer then
 			if Hidden(line.guid) then return Related(unit) end
 			ours = line.guid == nil or line.guid == player
-		elseif kind == LINE.QuestObjective and ours then
-			if Hidden(line.completed) then return Related(unit) end
-			if line.completed == false then
+		elseif kind == LINE.QuestObjective and (ours or ns.db.markFriends ~= false) then
+			if ours and Hidden(line.completed) then return Related(unit) end
+			if ours and line.completed == false then
 				need, needed = true, Stronger(needed, QuestKind(questID, line.numRequired))
+			elseif not ours and toolkit.Readable(line.completed) and line.completed == false then
+				friend, friendNeeded = true, Stronger(friendNeeded, QuestKind(questID, line.numRequired, true))
 			end
 		end
 	end
+	if friend and not need then return true, "friend", friendNeeded, true end
 	return need, "tooltip", needed
 end
 
-function ns.OwnNeed(unit)
+function ns.Need(unit)
 	if ns.DropNeeded(unit) then return true, "drops", "loot" end
 	return TooltipNeed(unit)
 end
@@ -181,10 +188,10 @@ end
 -- place is the option for where the mark goes. One that is off costs no read.
 local function Wanted(unit, place)
 	if ns.db.enabled == false or ns.db[place] == false or not Markable(unit) then return false end
-	if ns.preview then return true end
-	local need, _, kind = ns.OwnNeed(unit)
+	if ns.preview then return true, nil, ns.previewFriend end
+	local need, _, kind, friend = ns.Need(unit)
 	if not need then return false end
-	return true, Step(unit, kind)
+	return true, Step(unit, kind), friend
 end
 
 local function PlaceOnPlate(mark, plate)
@@ -205,7 +212,7 @@ function ns.UpdatePlate(unit)
 	local started = ns.Perf and debugprofilestop()
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
-	local want, kind = Wanted(unit, "markPlates")
+	local want, kind, friend = Wanted(unit, "markPlates")
 	local mark = plateMarks[plate]
 	if want then
 		if not mark then
@@ -216,6 +223,7 @@ function ns.UpdatePlate(unit)
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		local gap = PlaceOnPlate(mark, plate)
 		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, gap, BOX_RAISE)
+		mark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
@@ -255,8 +263,9 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	local want, kind = Wanted("target", "markPortrait")
+	local want, kind, friend = Wanted("target", "markPortrait")
 	Paint(portraitMark, kind, PORTRAIT_SIZE)
+	portraitMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 	portraitMark:SetShown(TargetFrame:IsShown() and want)
 	-- question portrait mark: when the target is needed, is the mark shown, and above the target frame?
 	if want then
@@ -305,6 +314,11 @@ local function SettingChanged(name)
 	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then refreshLater() end
 end
 
+-- The client sends this for other units too. Blizzard's quest log checks the unit itself (QuestMapFrame.lua).
+local function QuestLogChanged(unit)
+	if unit == "player" or (ns.db.markFriends ~= false and unit:find("^party%d")) then refreshLater() end
+end
+
 toolkit:EventFrame(ns.module, {
 	CVAR_UPDATE = SettingChanged,
 	UNIT_FACTION = UnitChanged,
@@ -313,12 +327,13 @@ toolkit:EventFrame(ns.module, {
 	NAME_PLATE_UNIT_ADDED = ns.UpdatePlate,
 	NAME_PLATE_UNIT_REMOVED = ns.ReleasePlate,
 	PLAYER_TARGET_CHANGED = ns.UpdateTarget,
-	UNIT_QUEST_LOG_CHANGED = refreshLater,
+	UNIT_QUEST_LOG_CHANGED = QuestLogChanged,
+	GROUP_ROSTER_UPDATE = refreshLater,
 	QUEST_LOG_UPDATE = refreshLater,
 	-- A reload keeps the target and fires no target change.
 	PLAYER_ENTERING_WORLD = refreshLater,
 	UNIT_HEALTH = TargetHealth,
-}, { unit = { UNIT_QUEST_LOG_CHANGED = "player", UNIT_HEALTH = "target" } })
+}, { unit = { UNIT_HEALTH = "target" } })
 
 EventUtil.ContinueOnPlayerLogin(function()
 	local started = ns.Perf and debugprofilestop()

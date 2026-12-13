@@ -15,6 +15,8 @@ function ns.InitSettings()
 				onChange = ns.RefreshMarks, tooltip = L["Display the mark to the left of the health bar on nameplates."] },
 			{ kind = "checkbox", key = "markPortrait", label = L["Show Mark on Target Portrait"], default = true, under = "enabled",
 				onChange = ns.UpdateTarget, tooltip = L["Display the mark on your target's portrait."] },
+			{ kind = "checkbox", key = "markFriends", label = L["Show Marks for Party Members"], default = true, under = "enabled",
+				onChange = ns.RefreshMarks, tooltip = L["Display a faded mark on enemies and NPCs only your party members still need."] },
 			{ kind = "checkbox", key = "chatAlerts", label = L["Show Chat Alerts"], default = true, under = "enabled",
 				tooltip = L["Display a message in chat when you find an enemy that drops a quest item."] },
 		} },
