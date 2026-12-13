@@ -7,7 +7,7 @@ ns.commands = {}
 function ns.InitSettings()
 	local toolkit = ns.toolkit
 	local module = toolkit:RegisterModule(addonName)
-	toolkit:BuildOptions(module, ns.db, {
+	local sections = {
 		{ heading = GENERAL, place = "features", rows = {
 			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = ns.RefreshMarks,
 				tooltip = L["Display a small mark on enemies and NPCs your active quests still need."] },
@@ -18,7 +18,9 @@ function ns.InitSettings()
 			{ kind = "checkbox", key = "chatAlerts", label = L["Show Chat Alerts"], default = true, under = "enabled",
 				tooltip = L["Display a message in chat when you find an enemy that drops a quest item."] },
 		} },
-	})
+	}
+	if ns.previewSection then table.insert(sections, ns.previewSection) end -- working builds only (Preview.lua)
+	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
 	toolkit:FinishModule(module)
 end

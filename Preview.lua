@@ -1,31 +1,29 @@
--- A working-build preview to show one kind's icon on every live plate, off to see the quest marks.
+-- A working-build row to show one kind's icon on every live mob, so a size or place can be checked on any of them.
 local _, ns = ...
 
 --@debug@
 local toolkit = ns.toolkit
 
-local KINDS = { "kill", "loot", "use", "unsure" }
-
--- ns.db.preview holds the kind across reloads, so a pick survives walking to new mobs. Nil is off.
+-- The row saves its pick in ns.db.preview, so it survives a reload. Off shows the quest marks again.
 local function SetPreview(kind)
-	ns.db.preview, ns.preview = kind, kind
+	ns.preview = kind ~= "off" and kind or nil
 	ns.RefreshMarks()
 	toolkit:Debug(("icon preview kind=%s"):format(kind or "off"))
 end
 
-local function NextIcon()
-	local step = 0
-	for index, kind in ipairs(KINDS) do
-		if kind == ns.preview then step = index end
-	end
-	SetPreview(KINDS[step + 1])
-end
-
-table.insert(ns.commands, { action = "icon", troubleshooting = true,
-	description = "Show the next icon on every plate, then the quest marks", run = NextIcon })
+ns.previewSection = { heading = "Working Build", place = "features", rows = {
+	{ kind = "choice", key = "preview", label = "Test Icon", default = "off", onChange = SetPreview,
+		tooltip = "Show one icon on every living mob and NPC.", values = {
+			{ value = "off", label = "Off" },
+			{ value = "kill", label = "Sword" },
+			{ value = "loot", label = "Pouch" },
+			{ value = "use", label = "Gear" },
+			{ value = "unsure", label = "Exclamation" },
+		} },
+} }
 
 EventUtil.ContinueOnPlayerLogin(function()
 	local saved = ns.db and ns.db.preview
-	if type(saved) == "string" then SetPreview(saved) end
+	if type(saved) == "string" and saved ~= "off" then SetPreview(saved) end
 end)
 --@end-debug@
