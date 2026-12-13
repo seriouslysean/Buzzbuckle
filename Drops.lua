@@ -313,6 +313,12 @@ function ns.DropNeeded(unit)
 	return id and needed[id] or false
 end
 
+-- An item new to the client has no binding to read until it loads, and its loot is seen once, so the read waits for it.
+local function WhenLoaded(item, read)
+	if C_Item.IsItemDataCachedByID(item) then return read() end
+	Item:CreateFromItemID(item):ContinueOnItemLoad(read)
+end
+
 -- Auto loot can raise LOOT_READY and no LOOT_OPENED, and the next body's window can open before the last one's closes.
 -- Reading a window twice changes nothing.
 local function ReadLoot()
@@ -325,13 +331,15 @@ local function ReadLoot()
 			local loot = looted[item]
 			if not loot or now - loot.at > LOOT_SECONDS then loot = { bodies = {} } end
 			loot.at, looted[item] = now, loot
+			-- Asked for now, so it is there when the count rises.
+			if not C_Item.IsItemDataCachedByID(item) then C_Item.RequestLoadItemDataByID(item) end
 			-- Each source GUID is followed by its count.
 			local sources = { GetLootSourceInfo(slot) }
 			for index = 1, #sources, 2 do
 				local kind, id = toolkit.GUID(sources[index])
 				if id and (kind == "Creature" or kind == "Vehicle") then
 					loot.bodies[sources[index]] = id
-					if known[item] then Credit(item, sources[index], id, true) end
+					if known[item] then WhenLoaded(item, function() Credit(item, sources[index], id, true) end) end
 				end
 			end
 		end
@@ -367,6 +375,7 @@ local function ReadHandIn()
 		end
 	end
 	ns.db.learned.quests[questID] = next(quest) and quest or nil
+	named[questID] = nil -- the window's answer beats a name's
 	ns.RefreshMarks()
 end
 
