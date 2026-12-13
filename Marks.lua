@@ -11,11 +11,20 @@ local ICONS = {
 	use = "Crosshair_interact_32",
 	unsure = "Crosshair_Quest_32",
 }
+-- Each icon is drawn on a 32 texel square with its own empty edges. The drawn part's left, top, width and height, read from
+-- the art (build 71346, alpha 64 and up), so all four can stand equally tall with an equal gap.
+local CELL = 32
+local ART = {
+	kill = { 0, 0, 31, 30 },
+	loot = { 8, 1, 23, 31 },
+	use = { 4, 4, 28, 28 },
+	unsure = { 10, 2, 12, 30 },
+}
 -- C_QuestLog.GetQuestObjectives types.
 local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
--- The space the level box shows on the other side (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml), measured
--- on the Deck to the bar's border, at the health bar's own height.
-local BOX_GAP = 6
+-- The level box's gap as it looks, border to border: its 5 (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml)
+-- with the empty edges of both borders' art, then the bar's border on this side.
+local BOX_GAP = 6.4
 local BAR_HEIGHT = 13 -- SMALL_HEALTH_BAR_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), when the bar's is hidden
 local PORTRAIT_SIZE = BAR_HEIGHT
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
@@ -34,20 +43,23 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 	mark:SetParent(holder)
 end)
 
--- The gap is part of the mark, to the right of its icon. The plate's left icons collapse when hidden, and an offset from
--- one goes with it.
+-- The mark is as big as the drawn part, height tall, and the square icon hangs over it by its empty edges, never stretched.
+-- The gap is part of the mark, to the right. The plate's left icons collapse when hidden, and an offset from one goes with it.
 -- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
 local function Paint(mark, kind, height, gap)
 	kind = ns.preview or kind
-	mark:SetSize(height + (gap or 0), height)
-	mark.icon:SetSize(height, height)
-	mark.icon:SetAtlas(ICONS[kind] or ICONS.unsure)
+	if not ICONS[kind] then kind = "unsure" end
+	local left, top, width, tall = unpack(ART[kind])
+	local scale = height / tall
+	mark:SetSize(width * scale + (gap or 0), height)
+	mark.icon:SetSize(CELL * scale, CELL * scale)
+	mark.icon:SetPoint("TOPLEFT", -left * scale, top * scale)
+	mark.icon:SetAtlas(ICONS[kind])
 end
 
 local function MakeMark(mark)
 	if mark.icon then return end
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
-	mark.icon:SetPoint("LEFT")
 end
 
 local built = 0

@@ -26,16 +26,16 @@ local function NPC(unit)
 	return (kind or "?") .. ":" .. toolkit.Describe(id)
 end
 
--- question plate mark: how far from the health bar and how tall is the mark's icon, with and without an elite icon between?
+-- question plate mark: does the mark, its gap included, end at the health bar, and is it as tall, with and without an elite icon between?
 local measured = setmetatable({}, { __mode = "k" })
 function ns.PlateMarkShown(mark, plate)
 	local frame = plate.UnitFrame
 	local bar = frame and frame.HealthBarsContainer and frame.HealthBarsContainer.healthBar
 	if not bar or measured[plate] then return end
 	measured[plate] = true
-	local left, right = bar:GetLeft(), mark.icon:GetRight()
+	local left, right = bar:GetLeft(), mark:GetRight()
 	local known = toolkit.Readable(left) and toolkit.Readable(right)
-	toolkit:Trace(ns.module, "plate mark", "gap", known and left - right or "hidden", "icon_height", toolkit.Describe(mark.icon:GetHeight()),
+	toolkit:Trace(ns.module, "plate mark", "to_bar", known and left - right or "hidden", "width", toolkit.Describe(mark:GetWidth()), "height", toolkit.Describe(mark:GetHeight()),
 		"bar_height", toolkit.Describe(bar:GetHeight()), "elite_icon", toolkit.Describe(frame.ClassificationFrame and frame.ClassificationFrame:IsShown()),
 		"raid_icon", (toolkit.Describe(frame.RaidTargetFrame and frame.RaidTargetFrame:IsShown())))
 end
