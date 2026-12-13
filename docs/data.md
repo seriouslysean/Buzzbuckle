@@ -11,7 +11,7 @@ The order is the game's own data, then the seed, then play ("infer as much as po
   - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `build` the client build that last taught it.
   - `items[item ID][creature ID]`: how many bodies gave it.
 - Both hold IDs and counts only.
-- Never match an item by its name: names are localized ("It can't use names, it has to be ids only due to localization", 2026-12-12).
+- Ship, save and share no names: they are localized ("it has to be ids only due to localization", 2026-12-12).
 
 ## How it learns
 
@@ -27,13 +27,14 @@ A quest wants an item.
 1. When a quest's item count rises, wait a second for the bags to catch up. Then take the item looted in the last 3 seconds that the bags now hold exactly as many of.
 2. Learn nothing when two items match. A later drop tells them apart.
 3. When an objective has matched several items, use the one seen most. Use none on a tie.
-4. When the hand-in window opens (`QUEST_PROGRESS`), take the items it lists. It is the one place the client gives their IDs. They replace every match.
+4. When the quest is not in the seed, ask the client for the name of each item with known drops, by ID, and compare it with the quest's own text. Both strings are the client's, so any language works. A fit replaces the matches for that objective. It is found again each session and never saved ("we can 100% query by ID to get item info", 2026-12-12).
+5. When the hand-in window opens (`QUEST_PROGRESS`), take the items it lists. It is the one place the client gives their IDs. They replace every match.
 
 Save neither the seed's `common` items nor quest-bound ones, which the client links to their mobs itself. Drop at login what a newer seed covers.
 
 ## Known gaps
 
-- A mob is marked only after it has dropped the item once. A seeded mob is marked from the start.
+- A mob is marked only after it has dropped the item once. A seeded mob is marked from the start, in a new quest too when the item's name fits the quest's text.
 - Cloth or a quest-bound item that the bags hold exactly as many of blocks a match. One of them may be the quest's own, so a guess could be wrong. Reach: most of all a quest that asks for one item, which has no later drop to try. Fix on: such a quest seen twice in a log.
 - An item won by a roll arrives after its loot window, so it may teach nothing.
 - The quest log hides quests under a header collapsed since login. One with no known drop is first seen when its count rises, so that rise teaches nothing. Reach: a new quest in a collapsed zone that asks for one item. Fix on: a missed drop in a log. The fix saves each character's active quests.

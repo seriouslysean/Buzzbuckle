@@ -74,6 +74,14 @@ local function Objectives(why)
 					"type", toolkit.Describe(objective.type), "object_type", toolkit.Describe(objective.objectiveType),
 					"finished", toolkit.Describe(objective.finished), "have", toolkit.Describe(objective.numFulfilled),
 					"need", (toolkit.Describe(objective.numRequired)))
+				-- question name check: where the seed knows a quest's item, does the client's own name for it fit the quest's text?
+				if objective.type == "item" then
+					for item in pairs(ns.SeedWants(info.questID)) do
+						toolkit:Trace(ns.module, "name check", "quest", info.questID, "index", number, "item", item,
+							"loaded", C_Item.GetItemNameByID(item) ~= nil, "fits", ns.NameFits(objective.text, item),
+							"text", (toolkit.Describe(objective.text)))
+					end
+				end
 			end
 		end
 	end

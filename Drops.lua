@@ -11,6 +11,9 @@ local known = {} -- item ID to true, for every item the active quests are known 
 local progress = {} -- quest ID to each item objective's count, as last read
 local looted = {} -- item ID to when it was last looted and its bodies, as GUID to creature ID
 local counted = {} -- body GUID and item ID to true: a window is read more than once
+local named = {} -- quest ID to each objective's items, found by the client's own names for them
+local asked = {} -- quest ID to each objective's letters, as compared with those names
+local loading = {} -- item ID to true, for names the client is still loading
 local seedWants, seedCreatures = {}, {} -- the seed's rows for the active quests, unpacked
 local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
 local SETTLE_SECONDS = 1 -- the quest's count can rise before the bags' does, and another looted item matches meanwhile
@@ -21,7 +24,7 @@ local function Row(text, id)
 end
 
 -- Item ID to how many, for what the seed says a quest asks for.
-local function SeedWants(questID)
+function ns.SeedWants(questID)
 	local wants = seedWants[questID]
 	if not wants then
 		wants = {}
@@ -29,6 +32,59 @@ local function SeedWants(questID)
 		seedWants[questID] = wants
 	end
 	return wants
+end
+
+local SeedWants = ns.SeedWants
+
+-- A text's letters alone. An objective's text is its item's name and a count, in an order and with marks that differ by
+-- language, so the two are the same once those are gone. Chinese writes a wide colon, and French a wide space before its own.
+local function Letters(text)
+	if not toolkit.Readable(text) then return "" end
+	return (text:gsub("\239\188\154", ""):gsub("\194\160", ""):gsub("[%d%s%p]", ""))
+end
+
+-- Whether a quest's text names this item. Both strings are the client's own, so every language works.
+function ns.NameFits(text, item)
+	local letters = Letters(text)
+	return letters ~= "" and letters == Letters(C_Item.GetItemNameByID(item))
+end
+
+local function Name(questID, index, item)
+	named[questID] = named[questID] or {}
+	named[questID][index] = named[questID][index] or {}
+	named[questID][index][item] = true
+	-- question item named: does the client's own name for an item find it in a quest the seed does not know?
+	toolkit:Trace(ns.module, "item named", "quest", questID, "objective", index, "item", item)
+end
+
+-- A quest the seed does not know may still want an item with known drops. Every new objective is compared in one pass over
+-- those items' names, so a login costs one pass and not one a quest.
+local function NameItems(fresh)
+	local started = ns.Perf and debugprofilestop()
+	local function Try(item)
+		local name = C_Item.GetItemNameByID(item)
+		if not name then
+			if not loading[item] then
+				loading[item] = true
+				C_Item.RequestLoadItemDataByID(item)
+			end
+			return
+		end
+		for _, place in ipairs(fresh[Letters(name)] or {}) do Name(place.quest, place.index, item) end
+	end
+	for item in seed.items:gmatch("\n(%d+)=") do Try(tonumber(item)) end
+	for item in pairs(ns.db.learned.items) do Try(item) end
+	if ns.Perf then ns.Perf("item names", started) end
+end
+
+-- Adds an objective to fresh, letters to its places, the first time its text is seen.
+local function Ask(fresh, questID, index, text)
+	local letters = Letters(text)
+	asked[questID] = asked[questID] or {}
+	if letters == "" or asked[questID][index] == letters then return end
+	asked[questID][index] = letters
+	fresh[letters] = fresh[letters] or {}
+	table.insert(fresh[letters], { quest = questID, index = index })
 end
 
 -- Creature ID to true, for what the seed says drops an item.
@@ -49,14 +105,15 @@ local function Ordinary(item)
 	return bind ~= nil and bind ~= Enum.ItemBind.Quest and not seed.common[item]
 end
 
--- The learned items to trust for a quest. The hand-in window names them for certain, and then they are the only ones. The
--- rest are matches by count, so an objective with several takes the one seen most, and a tie takes none.
+-- The items to trust for a quest beyond the seed's. The hand-in window lists them for certain, and then they are the only
+-- ones. Next come the ones found by name. The rest are matches by count, so an objective with several takes the one seen
+-- most, and a tie takes none.
 local function LearnedWants(questID)
 	local best, tied, wants, sure = {}, {}, {}, {}
 	for item, want in pairs(ns.db.learned.quests[questID] or {}) do
 		if want.sure then
 			sure[item] = want.need
-		else
+		elseif not (named[questID] and named[questID][want.objective]) then
 			local other = best[want.objective]
 			if not other or want.seen > other.want.seen then
 				best[want.objective], tied[want.objective] = { item = item, want = want }, nil
@@ -68,6 +125,10 @@ local function LearnedWants(questID)
 	if next(sure) then return sure end
 	for objective, pick in pairs(best) do
 		if not tied[objective] then wants[pick.item] = pick.want.need end
+	end
+	local objectives = named[questID] and C_QuestLog.GetQuestObjectives(questID) or {}
+	for index, items in pairs(named[questID] or {}) do
+		for item in pairs(items) do wants[item] = objectives[index] and objectives[index].numRequired end
 	end
 	return wants
 end
@@ -106,7 +167,7 @@ local function Learn(questID, index, count)
 			"matches", matches, "item", item)
 	end
 	local quest = ns.db.learned.quests[questID] or {}
-	local settled = false
+	local settled = named[questID] ~= nil and named[questID][index] ~= nil
 	for _, want in pairs(quest) do settled = settled or want.sure end
 	if not SeedWants(questID)[item] and (quest[item] or not settled) then
 		ns.db.learned.quests[questID] = quest
@@ -121,11 +182,12 @@ local function Learn(questID, index, count)
 end
 
 -- Whether the quest still lacks an item. A count that rose since the last read is a chance to learn.
-local function ReadProgress(questID)
+local function ReadProgress(questID, fresh)
 	local before, now, short = progress[questID] or {}, {}, false
 	for index, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
 		if objective.type == "item" then
 			now[index] = objective.numFulfilled
+			if not objective.finished and not next(SeedWants(questID)) then Ask(fresh, questID, index, objective.text) end
 			if before[index] and before[index] < objective.numFulfilled then
 				C_Timer.After(SETTLE_SECONDS, function()
 					Learn(questID, index, objective.numFulfilled)
@@ -157,15 +219,20 @@ function ns.ReadDrops()
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader then active[info.questID] = true end
 	end
+	local short, fresh = {}, {}
 	for questID in pairs(active) do
 		if not C_QuestLog.IsOnQuest(questID) then
 			active[questID], progress[questID], seedWants[questID] = nil, nil, nil
+			named[questID], asked[questID] = nil, nil
 			wipe(seedCreatures)
 		else
-			local short = ReadProgress(questID)
-			NeedItems(SeedWants(questID), short)
-			NeedItems(LearnedWants(questID), short)
+			short[questID] = ReadProgress(questID, fresh)
 		end
+	end
+	if next(fresh) then NameItems(fresh) end
+	for questID in pairs(active) do
+		NeedItems(SeedWants(questID), short[questID])
+		NeedItems(LearnedWants(questID), short[questID])
 	end
 end
 
@@ -247,7 +314,24 @@ local function ReadHandIn()
 	ns.RefreshMarks()
 end
 
+-- The names asked for arrive one at a time, so each is compared as it comes and the marks are read once for the burst.
+local refreshLater = toolkit:Coalesce(ns.module, function() ns.RefreshMarks() end, nil, "item names loaded")
+local function NameLoaded(item)
+	if not loading[item] then return end
+	loading[item] = nil
+	local letters = Letters(C_Item.GetItemNameByID(item))
+	for questID, objectives in pairs(asked) do
+		for index, wanted in pairs(objectives) do
+			if wanted == letters then
+				Name(questID, index, item)
+				refreshLater()
+			end
+		end
+	end
+end
+
 toolkit:EventFrame(ns.module, {
+	ITEM_DATA_LOAD_RESULT = NameLoaded,
 	LOOT_READY = ReadLoot,
 	LOOT_OPENED = ReadLoot,
 	PLAYER_ENTERING_WORLD = FindKnown,
