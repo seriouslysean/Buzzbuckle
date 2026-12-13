@@ -19,7 +19,9 @@ function ns.InitSettings()
 				tooltip = L["Display a message in chat when you find an enemy that drops a quest item."] },
 		} },
 	}
-	if ns.previewSection then table.insert(sections, ns.previewSection) end -- working builds only (Preview.lua)
+	--@debug@
+	table.insert(sections, ns.previewSection) -- Preview.lua
+	--@end-debug@
 	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
 	toolkit:FinishModule(module)
