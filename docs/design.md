@@ -4,7 +4,8 @@
 
 - Mark a unit the player's own active quests still need.
 - Show a small icon left of its nameplate's health bar.
-- Draw every icon as tall as the health bar, by its drawn part and not its square (`ART`, measured from the art). Asked 2026-12-12 ("consider any margin or padding on the images to equalize them properly").
+- Draw every plate icon as tall as the level number (`NamePlateSetupOptions.levelFontHeight`), on the level box's middle. Asked 2026-12-12 ("equalize with the level").
+- Size each icon by its drawn part and not its square (`ART`, measured from the art). Asked 2026-12-12 ("consider any margin or padding on the images to equalize them properly").
 - Keep each icon's own shape. Never stretch one.
 - Mirror the level box's gap on the right, border to border. Keep the gap inside the mark: a hidden elite or raid icon collapses, and an offset from it is lost (Deck, 2026-12-12).
 - Stand left of the elite, rare and raid icons when one shows ("we need to pad more when an elite frame is there", 2026-12-12).

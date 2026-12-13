@@ -25,8 +25,10 @@ local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
 -- The level box's gap as it looks, border to border: its 5 (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml)
 -- with the empty edges of both borders' art, then the bar's border on this side.
 local BOX_GAP = 6.4
-local BAR_HEIGHT = 13 -- SMALL_HEALTH_BAR_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), when the bar's is hidden
-local PORTRAIT_SIZE = BAR_HEIGHT
+-- The box reaches 3 above the health bar and 2 below it, so its middle, and the level's, is half a unit over the bar's.
+local BOX_RAISE = 0.5
+local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), before the plate size setting scales it
+local PORTRAIT_SIZE = 13
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
@@ -44,22 +46,25 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 end)
 
 -- The mark is as big as the drawn part, height tall, and the square icon hangs over it by its empty edges, never stretched.
--- The gap is part of the mark, to the right. The plate's left icons collapse when hidden, and an offset from one goes with it.
+-- The gap and the raise are inside the mark. The plate's left icons collapse when hidden, and an offset from one goes with it.
 -- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
-local function Paint(mark, kind, height, gap)
+local function Paint(mark, kind, height, gap, raise)
 	kind = ns.preview or kind
 	if not ICONS[kind] then kind = "unsure" end
 	local left, top, width, tall = unpack(ART[kind])
 	local scale = height / tall
 	mark:SetSize(width * scale + (gap or 0), height)
 	mark.icon:SetSize(CELL * scale, CELL * scale)
-	mark.icon:SetPoint("TOPLEFT", -left * scale, top * scale)
+	mark.icon:SetPoint("TOPLEFT", -left * scale, top * scale + (raise or 0))
 	mark.icon:SetAtlas(ICONS[kind])
 end
 
 local function MakeMark(mark)
 	if mark.icon then return end
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
+	-- A whole pixel is a tenth of an icon this small, and shows as off the middle.
+	mark.icon:SetSnapToPixelGrid(false)
+	mark.icon:SetTexelSnappingBias(0)
 end
 
 local built = 0
@@ -178,7 +183,6 @@ end
 local function PlaceOnPlate(mark, plate)
 	local frame = plate.UnitFrame or plate
 	local bar = plate.UnitFrame and plate.UnitFrame.HealthBarsContainer and plate.UnitFrame.HealthBarsContainer.healthBar
-	local height = bar and bar:GetHeight()
 	mark:SetParent(frame)
 	mark:ClearAllPoints()
 	-- The elite icon and the raid icon stand left of the bar and close up when hidden. Blizzard hangs its buff list on them
@@ -186,7 +190,6 @@ local function PlaceOnPlate(mark, plate)
 	local icons = frame.ClassificationFrame
 	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
 	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT")
-	return toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
 end
 
 function ns.UpdatePlate(unit)
@@ -202,7 +205,8 @@ function ns.UpdatePlate(unit)
 			plateMarks[plate] = mark
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
-		Paint(mark, kind, PlaceOnPlate(mark, plate), BOX_GAP)
+		PlaceOnPlate(mark, plate)
+		Paint(mark, kind, NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT, BOX_GAP, BOX_RAISE)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
