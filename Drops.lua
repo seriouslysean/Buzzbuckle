@@ -180,13 +180,25 @@ local function LearnedWants(questID)
 	return wants
 end
 
--- The loot window names the item and the body it came from, so this is a fact, whatever quest wants the item.
-local function Credit(item, guid, creature)
+-- The looted body's own GUID asks for its name, in the client's language. The client hides it inside a dungeon.
+local function Announce(item, guid)
+	if ns.db.enabled == false or ns.db.chatAlerts == false then return end
+	local data = C_TooltipInfo.GetHyperlink("unit:" .. guid)
+	local line = data and toolkit.Readable(data.lines) and data.lines[1]
+	local name = line and toolkit.Readable(line.leftText) and line.leftText or ""
+	if name == "" then return toolkit:Say(ns.module, ns.voice.dropFoundUnnamed, toolkit.ItemText(item)) end
+	toolkit:Say(ns.module, ns.voice.dropFound, toolkit.ItemText(item), name)
+end
+
+-- The loot window names the item and the body it came from, so this is a fact, whatever quest wants the item. wanted is
+-- whether a quest is known to.
+local function Credit(item, guid, creature, wanted)
 	local key = guid .. ":" .. item
 	if counted[key] or not Ordinary(item) or SeedCreatures(item)[creature] then return end
 	counted[key] = true
 	local creatures = ns.db.learned.items[item] or {}
 	ns.db.learned.items[item] = creatures
+	if wanted and not creatures[creature] then Announce(item, guid) end
 	creatures[creature] = (creatures[creature] or 0) + 1
 	-- question drop learned: which mobs does play teach for an item, and how often does each drop it?
 	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature])
@@ -225,7 +237,8 @@ local function Learn(questID, index, count)
 		-- question want learned: which item does play match to an objective, and does a later match disagree?
 		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
 	end
-	for guid, creature in pairs(looted[item].bodies) do Credit(item, guid, creature) end
+	local wanted = LearnedWants(questID)[item] ~= nil
+	for guid, creature in pairs(looted[item].bodies) do Credit(item, guid, creature, wanted) end
 end
 
 -- Whether the quest still lacks an item. A count that rose since the last read is a chance to learn.
@@ -318,7 +331,7 @@ local function ReadLoot()
 				local kind, id = toolkit.GUID(sources[index])
 				if id and (kind == "Creature" or kind == "Vehicle") then
 					loot.bodies[sources[index]] = id
-					if known[item] then Credit(item, sources[index], id) end
+					if known[item] then Credit(item, sources[index], id, true) end
 				end
 			end
 		end

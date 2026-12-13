@@ -16,7 +16,9 @@
 - Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
 - Mark only the player's own needs. Party needs come later.
-- Say nothing in chat.
+- Say one line in chat the first time the player's own loot shows that a kind of mob drops an item a quest wants, behind "Show Chat Alerts". Approved 2026-12-12 ("New quest drops").
+- Say nothing for a drop the seed already holds.
+- Give no switch per kind of mark. Decided 2026-12-12 ("No, keep it small").
 
 ## How it reads a need
 
