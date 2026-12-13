@@ -300,7 +300,13 @@ local function UnitChanged(unit)
 	end
 end
 
+-- Blizzard resizes the plates already up on these two settings (Blizzard_NamePlates.lua, optionCVars).
+local function SettingChanged(name)
+	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then refreshLater() end
+end
+
 toolkit:EventFrame(ns.module, {
+	CVAR_UPDATE = SettingChanged,
 	UNIT_FACTION = UnitChanged,
 	UNIT_CLASSIFICATION_CHANGED = UnitChanged,
 	UNIT_NAME_UPDATE = UnitChanged,
