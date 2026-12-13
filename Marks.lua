@@ -11,15 +11,18 @@ local ICONS = {
 	use = "Crosshair_interact_32",
 	unsure = "Crosshair_Quest_32",
 }
--- Each icon is drawn on a 32 texel square with its own empty edges. The drawn part's left, top, width and height, read from
--- the art (build 71346, alpha 64 and up), so all four can stand equally tall with an equal gap.
+-- Each icon is drawn on a 32 texel square with its own empty edges. The drawn part's left, top, width and height (build 71346,
+-- alpha 64 and up), then the height its visual weight sits at, averaged over snow, night, grass and sand behind it.
 local CELL = 32
 local ART = {
-	kill = { 0, 0, 31, 30 },
-	loot = { 8, 4, 23, 28 }, -- its art starts at 1, but the thin dark tip fades on a plate and the pouch read a pixel short
-	use = { 4, 4, 28, 28 },
-	unsure = { 10, 2, 12, 30 },
+	kill = { 0, 0, 31, 30, 15.4 },
+	loot = { 8, 1, 23, 31, 18.6 },
+	use = { 4, 4, 28, 28, 17.8 },
+	unsure = { 10, 2, 12, 30, 15 },
 }
+-- Every icon covers the same area, since a narrow one at equal height looks smaller. A very narrow one stops at this many
+-- times the size, 14 beside a level of 10, inside the level box.
+local TALLEST = 7 / 6
 -- C_QuestLog.GetQuestObjectives types.
 local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
 -- The level box's gap as it looks, border to border: its 5 (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml)
@@ -28,7 +31,7 @@ local BOX_GAP = 6.4
 -- The box reaches 3 above the health bar and 2 below it, so its middle, and the level's, is half a unit over the bar's.
 local BOX_RAISE = 0.5
 local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), before the plate size setting scales it
-local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10, about the dark inside of the level box
+local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10
 local PORTRAIT_SIZE = 13
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
@@ -46,17 +49,18 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 	mark:SetParent(holder)
 end)
 
--- The mark is as big as the drawn part, height tall, and the square icon hangs over it by its empty edges, never stretched.
+-- size is the side of the square whose area each icon's drawn part covers. The square icon hangs over the mark by its empty
+-- edges, never stretched, with its visual weight on the mark's middle.
 -- The gap and the raise are inside the mark. The plate's left icons collapse when hidden, and an offset from one goes with it.
 -- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
-local function Paint(mark, kind, height, gap, raise)
+local function Paint(mark, kind, size, gap, raise)
 	kind = ns.preview or kind
 	if not ICONS[kind] then kind = "unsure" end
-	local left, top, width, tall = unpack(ART[kind])
-	local scale = height / tall
-	mark:SetSize(width * scale + (gap or 0), height)
+	local left, _, width, tall, middle = unpack(ART[kind])
+	local scale = math.min(size / math.sqrt(width * tall), size * TALLEST / tall)
+	mark:SetSize(width * scale + (gap or 0), size)
 	mark.icon:SetSize(CELL * scale, CELL * scale)
-	mark.icon:SetPoint("TOPLEFT", -left * scale, top * scale + (raise or 0))
+	mark.icon:SetPoint("TOPLEFT", -left * scale, middle * scale - size / 2 + (raise or 0))
 	mark.icon:SetAtlas(ICONS[kind])
 end
 
