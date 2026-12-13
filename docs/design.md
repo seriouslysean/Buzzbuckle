@@ -10,6 +10,7 @@
 - Keep each icon's own shape. Never stretch one.
 - Mirror the level box's gap on the right, border to border. Keep the gap inside the mark: a hidden elite or raid icon collapses, and an offset from it is lost (Deck, 2026-12-12).
 - Stand left of the elite, rare and raid icons when one shows ("we need to pad more when an elite frame is there", 2026-12-12).
+- Keep the same visible gap beside an elite or rare icon (`ELITE_GAP`). It measured 10 px there and 8 at the level box (Deck, 2026-12-13).
 - Show the same icon on the target portrait's ring, top left.
 - Give each place its own checkbox under "Enable Buzzbuckle", both on by default. Read nothing for a place that is off.
 - Mark kill with the attack sword.

@@ -28,6 +28,8 @@ local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
 -- The level box's gap as it looks, border to border: its 5 (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml)
 -- with the empty edges of both borders' art, then the bar's border on this side.
 local BOX_GAP = 6.4
+-- Beside an elite or rare icon there is no bar border, and the icon's own art starts 0.8 in from its 20 wide frame.
+local ELITE_GAP = 4.2
 -- The box reaches 3 above the health bar and 2 below it, so its middle, and the level's, is half a unit over the bar's.
 local BOX_RAISE = 0.5
 local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), before the plate size setting scales it
@@ -195,6 +197,8 @@ local function PlaceOnPlate(mark, plate)
 	local icons = frame.ClassificationFrame
 	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
 	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT")
+	-- Set while the elite or rare icon shows (Blizzard_NamePlates/Blizzard_NamePlateClassificationFrame.lua, ShouldBeShown).
+	return icons and icons.classificationAtlasElement and ELITE_GAP or BOX_GAP
 end
 
 function ns.UpdatePlate(unit)
@@ -210,8 +214,8 @@ function ns.UpdatePlate(unit)
 			plateMarks[plate] = mark
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
-		PlaceOnPlate(mark, plate)
-		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, BOX_GAP, BOX_RAISE)
+		local gap = PlaceOnPlate(mark, plate)
+		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, gap, BOX_RAISE)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
