@@ -498,8 +498,9 @@ local function DeviceLine()
 		"pad_device", pad and C_GamePad.GetActiveDeviceID() or nil)
 end
 
--- Memory as Blizzard's AddOns list reads it (AddonList.lua: UpdateAddOnMemoryUsage, then GetAddOnMemoryUsage), once
--- MEMORY_SETTLE_SECONDS after login and once at logout, so a session's growth shows.
+-- Memory as Blizzard's AddOns list reads it (AddonList.lua: UpdateAddOnMemoryUsage, then GetAddOnMemoryUsage), at logout,
+-- and in a working build once MEMORY_SETTLE_SECONDS after login too, so a session's growth shows. The reading walks every
+-- addon in one frame, so a tester build takes none in play (docs/decisions/0118).
 local MEMORY_SETTLE_SECONDS = 10
 local memoryAtLogin = {}
 
@@ -508,9 +509,16 @@ local function OwnMemory(addon)
 end
 
 local function SampleMemoryAtLogin(module)
-	if not UpdateAddOnMemoryUsage then return end
-	core:UpdateMemory()
-	memoryAtLogin[module.addon] = OwnMemory(module.addon)
+	if UpdateAddOnMemoryUsage and not module.tester then
+		local started = debugprofilestop()
+		-- Only the module that made the walk times it: the others' calls in that frame cost nothing.
+		if core:UpdateMemory() then
+			local ms = debugprofilestop() - started
+			work:TimeMs(module, "memory reading", ms)
+			work:FrameWork(module, "memory reading", ms)
+		end
+		memoryAtLogin[module.addon] = OwnMemory(module.addon)
+	end
 	-- The game's profiler runs on through a reload, so this reading less the session header's is the login's work.
 	local cpu = ProfilerLine(module.addon)
 	if cpu then core:Log(module, cpu) end
@@ -520,7 +528,7 @@ local function MemoryLine(addon)
 	local now, start = OwnMemory(addon), memoryAtLogin[addon]
 	if not now then return nil end
 	return core.LogLine("memory", "own_kb", math.floor(now + 0.5), "login_kb", start and math.floor(start + 0.5),
-		"login_after_s", MEMORY_SETTLE_SECONDS, "growth_kb", start and math.floor(now - start + 0.5),
+		"login_after_s", start and MEMORY_SETTLE_SECONDS, "growth_kb", start and math.floor(now - start + 0.5),
 		"all_lua_mb", collectgarbage("count") / 1024)
 end
 
