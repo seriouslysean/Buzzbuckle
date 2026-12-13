@@ -7,6 +7,7 @@
 - Match the health bar's height, the pouch at three quarters of it ("pouch is too big", 2026-12-12). Mirror the level box's gap on the right.
 - Stand left of the elite, rare and raid icons when one shows ("we need to pad more when an elite frame is there", 2026-12-12).
 - Show the same icon on the target portrait's ring, top left.
+- Give each place its own checkbox under "Enable Buzzbuckle", both on by default. Read nothing for a place that is off.
 - Mark kill with the attack sword.
 - Mark loot with the loot bag.
 - Mark use with the interact gear.

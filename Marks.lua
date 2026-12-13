@@ -152,8 +152,9 @@ local function Step(unit, kind)
 	return id and interactFirst[id] and "kill" or kind
 end
 
-local function Wanted(unit)
-	if ns.db.enabled == false or not Markable(unit) then return false end
+-- place is the option for where the mark goes. One that is off costs no read.
+local function Wanted(unit, place)
+	if ns.db.enabled == false or ns.db[place] == false or not Markable(unit) then return false end
 	if ns.preview then return true end
 	local need, _, kind = ns.OwnNeed(unit)
 	if not need then return false end
@@ -178,7 +179,7 @@ function ns.UpdatePlate(unit)
 	local started = ns.Perf and debugprofilestop()
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
-	local want, kind = Wanted(unit)
+	local want, kind = Wanted(unit, "markPlates")
 	local mark = plateMarks[plate]
 	if want then
 		if not mark then
@@ -227,7 +228,7 @@ function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	local want, kind = Wanted("target")
+	local want, kind = Wanted("target", "markPortrait")
 	Paint(portraitMark, kind, PORTRAIT_SIZE)
 	portraitMark:SetShown(TargetFrame:IsShown() and want)
 	-- question portrait mark: when the target is needed, is the mark shown, and above the target frame?

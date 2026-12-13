@@ -11,6 +11,10 @@ function ns.InitSettings()
 		{ heading = GENERAL, place = "features", rows = {
 			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = ns.RefreshMarks,
 				tooltip = L["Display a small mark on enemies and NPCs your active quests still need."] },
+			{ kind = "checkbox", key = "markPlates", label = L["Show Marks on Nameplates"], default = true, under = "enabled",
+				onChange = ns.RefreshMarks, tooltip = L["Display the mark to the left of the health bar on nameplates."] },
+			{ kind = "checkbox", key = "markPortrait", label = L["Show Mark on Target Portrait"], default = true, under = "enabled",
+				onChange = ns.UpdateTarget, tooltip = L["Display the mark on your target's portrait."] },
 		} },
 	})
 	toolkit:RegisterCommands(module, ns.commands)
