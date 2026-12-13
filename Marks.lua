@@ -140,7 +140,9 @@ local function TooltipNeed(unit)
 	-- A hidden line never takes back a need already read.
 	local function Fallback()
 		if need then return need, "tooltip", needed end
-		return Related(unit)
+		local related, source = Related(unit)
+		if friend and not related then return true, "friend", friendNeeded, true end
+		return related, source
 	end
 	for _, line in ipairs(data.lines) do
 		local kind = line.type

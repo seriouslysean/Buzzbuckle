@@ -244,6 +244,7 @@ end
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
 -- teach nothing: a later drop tells them apart.
 local function Learn(questID, index, count)
+	if ns.db.enabled == false then return end
 	local objective = (C_QuestLog.GetQuestObjectives(questID) or {})[index]
 	-- A count that rose again is read after its own wait.
 	if not objective or objective.numFulfilled ~= count then return end
@@ -299,7 +300,8 @@ local function NeedItems(wants, short)
 end
 
 function ns.ReadDrops()
-	if ns.db.enabled == false then return end
+	-- Counts from before it was off would make the first read after it look like new loot.
+	if ns.db.enabled == false then return wipe(progress) end
 	wipe(needed)
 	wipe(known)
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -373,6 +375,7 @@ end
 -- item that is not ready leaves the quest as it was until QUEST_ITEM_UPDATE says the client has it (Blizzard's QuestFrame.lua
 -- waits the same way).
 local function ReadHandIn()
+	if ns.db.enabled == false then return end
 	local questID = GetQuestID()
 	if not toolkit.Readable(questID) or not C_QuestLog.IsOnQuest(questID) then return end
 	local wants = {}
