@@ -215,6 +215,32 @@ local function Credit(item, guid, creature, wanted)
 	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature])
 end
 
+-- An item new to the client has no binding to read until it loads, and its loot is seen once, so the read waits for it.
+local function WhenLoaded(item, read)
+	if C_Item.IsItemDataCachedByID(item) then return read() end
+	Item:CreateFromItemID(item):ContinueOnItemLoad(read)
+end
+
+-- Keeps the one item that matched an objective, and the bodies it came from.
+local function Match(questID, index, item, need, bodies)
+	if not Ordinary(item) then return end
+	local quest = ns.db.learned.quests[questID] or {}
+	local settled = named[questID] ~= nil and named[questID][index] ~= nil
+	for _, want in pairs(quest) do settled = settled or want.sure end
+	if not SeedWants(questID)[item] and (quest[item] or not settled) then
+		ns.db.learned.quests[questID] = quest
+		local want = quest[item] or { seen = 0 }
+		quest[item] = want
+		want.objective, want.need, want.seen = index, need, want.seen + 1
+		want.build = select(2, GetBuildInfo())
+		-- question want learned: which item does play match to an objective, and does a later match disagree?
+		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
+	end
+	local wanted = LearnedWants(questID)[item] ~= nil
+	for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
+	refreshLater()
+end
+
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
 -- teach nothing: a later drop tells them apart.
 local function Learn(questID, index, count)
@@ -232,24 +258,12 @@ local function Learn(questID, index, count)
 		end
 	end
 	-- question drop unsure: when a quest item's count rises, why did the loot teach nothing?
-	if matches ~= 1 or not Ordinary(item) or not next(looted[item].bodies) then
+	if matches ~= 1 or not next(looted[item].bodies) then
 		return toolkit:Trace(ns.module, "drop unsure", "quest", questID, "have", objective.numFulfilled, "recent", recent,
 			"matches", matches, "item", item)
 	end
-	local quest = ns.db.learned.quests[questID] or {}
-	local settled = named[questID] ~= nil and named[questID][index] ~= nil
-	for _, want in pairs(quest) do settled = settled or want.sure end
-	if not SeedWants(questID)[item] and (quest[item] or not settled) then
-		ns.db.learned.quests[questID] = quest
-		local want = quest[item] or { seen = 0 }
-		quest[item] = want
-		want.objective, want.need, want.seen = index, objective.numRequired, want.seen + 1
-		want.build = select(2, GetBuildInfo())
-		-- question want learned: which item does play match to an objective, and does a later match disagree?
-		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
-	end
-	local wanted = LearnedWants(questID)[item] ~= nil
-	for guid, creature in pairs(looted[item].bodies) do Credit(item, guid, creature, wanted) end
+	local need, bodies = objective.numRequired, looted[item].bodies
+	WhenLoaded(item, function() Match(questID, index, item, need, bodies) end)
 end
 
 -- Whether the quest still lacks an item. A count that rose since the last read is a chance to learn.
@@ -263,7 +277,7 @@ local function ReadProgress(questID)
 			if before[index] and before[index] < objective.numFulfilled then
 				C_Timer.After(SETTLE_SECONDS, function()
 					Learn(questID, index, objective.numFulfilled)
-					ns.RefreshMarks()
+					refreshLater()
 				end)
 			end
 			short = short or not objective.finished
@@ -323,12 +337,6 @@ end
 function ns.DropNeeded(unit)
 	local _, id = toolkit.GUID(UnitGUID(unit))
 	return id and needed[id] or false
-end
-
--- An item new to the client has no binding to read until it loads, and its loot is seen once, so the read waits for it.
-local function WhenLoaded(item, read)
-	if C_Item.IsItemDataCachedByID(item) then return read() end
-	Item:CreateFromItemID(item):ContinueOnItemLoad(read)
 end
 
 -- Auto loot can raise LOOT_READY and no LOOT_OPENED, and the next body's window can open before the last one's closes.
