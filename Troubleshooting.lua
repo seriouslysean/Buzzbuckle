@@ -26,6 +26,24 @@ local function NPC(unit)
 	return (kind or "?") .. ":" .. toolkit.Describe(id)
 end
 
+-- question friend quest: what does the client know of the objectives of a quest the player is not on, before and after it is
+-- asked to load it?
+local asked = {}
+local function FriendQuest(questID, when)
+	local kinds = {}
+	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+		table.insert(kinds, toolkit.Describe(objective.type) .. ":" .. toolkit.Describe(objective.numRequired))
+	end
+	toolkit:Trace(ns.module, "friend quest", "quest", questID, "when", when, "objectives", #kinds, "kinds", (table.concat(kinds, ",")))
+end
+
+local function AskFriendQuest(questID)
+	if not toolkit.Readable(questID) or not questID or asked[questID] or C_QuestLog.IsOnQuest(questID) then return end
+	asked[questID] = true
+	FriendQuest(questID, "seen")
+	C_QuestLog.RequestLoadQuestByID(questID)
+end
+
 -- question quest line: which fields does each quest line of a unit's tooltip carry, and which are hidden in combat or an instance?
 local function QuestLines(unit, why)
 	local data = C_TooltipInfo.GetUnit(unit)
@@ -43,6 +61,7 @@ local function QuestLines(unit, why)
 			for i = 1, math.min(#keys, FIELD_CAP) do
 				table.insert(fields, keys[i] .. ":" .. toolkit.Describe(line[keys[i]]))
 			end
+			if kind == "title" then AskFriendQuest(line.id) end
 			toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "npc", NPC(unit), "index", index,
 				"kind", kind or "hidden", "fields", (table.concat(fields, ",")))
 		end
@@ -151,6 +170,9 @@ function handlers.UNIT_QUEST_LOG_CHANGED(unit)
 	if unit ~= "player" and not unit:find("^party%d") then return end
 	Shown("event")
 	nextFrame()
+end
+function handlers.QUEST_DATA_LOAD_RESULT(questID, success)
+	if asked[questID] then FriendQuest(questID, success and "loaded" or "failed") end
 end
 function handlers.ADDON_RESTRICTION_STATE_CHANGED(...)
 	QuestChanged("restriction", ...)

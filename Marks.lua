@@ -75,17 +75,19 @@ local function MakeMark(mark)
 	mark.icon:SetTexelSnappingBias(0)
 end
 
-local built = 0
+-- Held until the last round: the pool hands a released mark out again before it makes a new one.
+local built = {}
 local function Prebuild()
 	local started = ns.Perf and debugprofilestop()
-	local made = {}
-	for _ = 1, math.min(PER_FRAME, PREBUILT - built) do
+	for _ = 1, math.min(PER_FRAME, PREBUILT - #built) do
 		local mark = pool:Acquire()
 		MakeMark(mark)
-		table.insert(made, mark)
+		table.insert(built, mark)
 	end
-	built = built + #made
-	for _, mark in ipairs(made) do pool:Release(mark) end
+	if #built == PREBUILT then
+		for _, mark in ipairs(built) do pool:Release(mark) end
+		built = nil
+	end
 	if ns.Perf then ns.Perf("prebuild", started) end
 end
 
@@ -135,16 +137,21 @@ local function TooltipNeed(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
 	local player, ours, questID = UnitGUID("player"), true, nil
 	local need, needed, friend, friendNeeded = false, nil, false, nil
+	-- A hidden line never takes back a need already read.
+	local function Fallback()
+		if need then return need, "tooltip", needed end
+		return Related(unit)
+	end
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
-		if not toolkit.Readable(kind) then return Related(unit) end
+		if not toolkit.Readable(kind) then return Fallback() end
 		if kind == LINE.QuestTitle then
 			questID, ours = line.id, true
 		elseif kind == LINE.QuestPlayer then
-			if Hidden(line.guid) then return Related(unit) end
+			if Hidden(line.guid) then return Fallback() end
 			ours = line.guid == nil or line.guid == player
 		elseif kind == LINE.QuestObjective and (ours or ns.db.markFriends ~= false) then
-			if ours and Hidden(line.completed) then return Related(unit) end
+			if ours and Hidden(line.completed) then return Fallback() end
 			if ours and line.completed == false then
 				need, needed = true, Stronger(needed, QuestKind(questID, line.numRequired))
 			elseif not ours and toolkit.Readable(line.completed) and line.completed == false then

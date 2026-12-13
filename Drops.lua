@@ -165,7 +165,7 @@ local function Ordinary(item)
 end
 
 -- The items to trust for a quest beyond the seed's. The hand-in window lists them for certain, and then they are the only
--- ones. Next come the ones found by name. The rest are matches by count, so an objective with several takes the one seen
+-- ones, the seed's included, which the second return says. Next come the ones found by name. The rest are matches by count, so an objective with several takes the one seen
 -- most, and a tie takes none.
 local function LearnedWants(questID)
 	local best, tied, wants, sure = {}, {}, {}, {}
@@ -181,7 +181,7 @@ local function LearnedWants(questID)
 			end
 		end
 	end
-	if next(sure) then return sure end
+	if next(sure) then return sure, true end
 	for objective, pick in pairs(best) do
 		if not tied[objective] then wants[pick.item] = pick.want.need end
 	end
@@ -299,6 +299,7 @@ local function NeedItems(wants, short)
 end
 
 function ns.ReadDrops()
+	if ns.db.enabled == false then return end
 	wipe(needed)
 	wipe(known)
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -312,8 +313,9 @@ function ns.ReadDrops()
 			wipe(seedCreatures)
 		else
 			local short = ReadProgress(questID)
-			NeedItems(SeedWants(questID), short)
-			NeedItems(LearnedWants(questID), short)
+			local wants, sure = LearnedWants(questID)
+			if not sure then NeedItems(SeedWants(questID), short) end
+			NeedItems(wants, short)
 		end
 	end
 end
@@ -342,6 +344,7 @@ end
 -- Auto loot can raise LOOT_READY and no LOOT_OPENED, and the next body's window can open before the last one's closes.
 -- Reading a window twice changes nothing.
 local function ReadLoot()
+	if ns.db.enabled == false then return end
 	local now = GetTime()
 	for slot = 1, GetNumLootItems() do
 		local link = GetLootSlotLink(slot)
@@ -387,14 +390,13 @@ local function ReadHandIn()
 		toolkit:Trace(ns.module, "hand in", "quest", questID, "item", item, "need", count, "seed", SeedWants(questID)[item],
 			"learned", (ns.db.learned.quests[questID] or {})[item] ~= nil)
 	end
+	-- Every item is kept, one no mark needs too: the row is what stops a later match by count on another character.
 	local quest = {}
 	for item, count in pairs(wants) do
-		if Ordinary(item) and not SeedWants(questID)[item] then
-			local old = (ns.db.learned.quests[questID] or {})[item]
-			quest[item] = { need = count, seen = old and old.seen or 0, sure = true, build = select(2, GetBuildInfo()) }
-		end
+		local old = (ns.db.learned.quests[questID] or {})[item]
+		quest[item] = { need = count, seen = old and old.seen or 0, sure = true, build = select(2, GetBuildInfo()) }
 	end
-	ns.db.learned.quests[questID] = next(quest) and quest or nil
+	ns.db.learned.quests[questID] = quest
 	named[questID] = nil -- the window's answer beats a name's
 	ns.RefreshMarks()
 end
@@ -409,7 +411,7 @@ toolkit:EventFrame(ns.module, {
 	QUEST_ITEM_UPDATE = ReadHandIn,
 })
 
--- What a newer seed covers leaves the saved data.
+-- What a newer seed covers leaves the saved data, except what a hand-in window named.
 function ns.PruneLearned()
 	local learned = ns.db.learned
 	for item, creatures in pairs(learned.items) do
@@ -417,7 +419,9 @@ function ns.PruneLearned()
 		if not next(creatures) then learned.items[item] = nil end
 	end
 	for questID, wants in pairs(learned.quests) do
-		for item in pairs(SeedWants(questID)) do wants[item] = nil end
+		for item in pairs(SeedWants(questID)) do
+			if wants[item] and not wants[item].sure then wants[item] = nil end
+		end
 		if not next(wants) then learned.quests[questID] = nil end
 	end
 	wipe(seedCreatures)
