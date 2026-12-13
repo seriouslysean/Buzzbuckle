@@ -16,7 +16,7 @@ local ICONS = {
 local CELL = 32
 local ART = {
 	kill = { 0, 0, 31, 30 },
-	loot = { 8, 1, 23, 31 },
+	loot = { 8, 4, 23, 28 }, -- its art starts at 1, but the thin dark tip fades on a plate and the pouch read a pixel short
 	use = { 4, 4, 28, 28 },
 	unsure = { 10, 2, 12, 30 },
 }

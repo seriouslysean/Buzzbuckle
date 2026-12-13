@@ -6,6 +6,7 @@
 - Show a small icon left of its nameplate's health bar.
 - Draw every plate icon 1.2 times the level number (`NamePlateSetupOptions.levelFontHeight`), 12 at the usual plate size, on the level box's middle. Picked 2026-12-13 from sizes drawn on a Deck screenshot ("12 for all"). 10 was too small and 13 too tall in play.
 - Size each icon by its drawn part and not its square (`ART`, measured from the art). Asked 2026-12-12 ("consider any margin or padding on the images to equalize them properly").
+- Let the pouch's thin tip stand over that height, since it fades and the pouch looked shorter than the rest (2026-12-13).
 - Keep each icon's own shape. Never stretch one.
 - Mirror the level box's gap on the right, border to border. Keep the gap inside the mark: a hidden elite or raid icon collapses, and an offset from it is lost (Deck, 2026-12-12).
 - Stand left of the elite, rare and raid icons when one shows ("we need to pad more when an elite frame is there", 2026-12-12).
