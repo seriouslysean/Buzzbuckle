@@ -5,7 +5,7 @@ local L = ns.L
 -- ends in "!".
 ns.voice = {
 	-- The first time the player's own loot shows that a kind of mob drops an item a quest wants. Behind Show Chat Alerts.
-	dropFound = { noise = L["crackles"], report = L["Frequency locked! %s from %s!"] },
+	dropFound = { noise = L["crackles"], report = L["Signal descrambled! %s traced to %s!"] },
 	-- The same, when the client gives no name for the mob.
-	dropFoundUnnamed = { noise = L["crackles"], report = L["Frequency locked! %s located!"] },
+	dropFoundUnnamed = { noise = L["crackles"], report = L["Signal descrambled! %s located!"] },
 }

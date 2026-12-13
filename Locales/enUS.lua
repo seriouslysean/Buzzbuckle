@@ -9,5 +9,5 @@ L["Display the mark on your target's portrait."] = true
 L["Show Chat Alerts"] = true
 L["Display a message in chat when you find an enemy that drops a quest item."] = true
 L["crackles"] = true
-L["Frequency locked! %s from %s!"] = true
-L["Frequency locked! %s located!"] = true
+L["Signal descrambled! %s traced to %s!"] = true
+L["Signal descrambled! %s located!"] = true
