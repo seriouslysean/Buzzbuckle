@@ -34,6 +34,7 @@ Save neither the seed's `common` items nor quest-bound ones, which the client li
 ## Known gaps
 
 - A mob is marked only after it has dropped the item once. A seeded mob is marked from the start.
+- Cloth or a quest-bound item that the bags hold exactly as many of blocks a match. One of them may be the quest's own, so a guess could be wrong. Reach: most of all a quest that asks for one item, which has no later drop to try. Fix on: such a quest seen twice in a log.
 - An item won by a roll arrives after its loot window, so it may teach nothing.
 - The quest log hides quests under a header collapsed since login. One with no known drop is first seen when its count rises, so that rise teaches nothing. Reach: a new quest in a collapsed zone that asks for one item. Fix on: a missed drop in a log. The fix saves each character's active quests.
 - A quest-bound item the client fails to link is never learned. In WotLK sniff data 16 of 753 are unlinked. Never seen on Forever. Fix on: a needed mob with no mark whose item is quest-bound.

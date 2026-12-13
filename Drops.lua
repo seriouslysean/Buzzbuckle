@@ -43,8 +43,10 @@ local function SeedCreatures(item)
 end
 
 -- The client links a quest-bound item to its mobs itself, and cloth drops everywhere, so neither is saved.
+-- An item the client has not loaded yet has no binding to read, so it waits for the next read.
 local function Ordinary(item)
-	return not seed.common[item] and select(14, C_Item.GetItemInfo(item)) ~= Enum.ItemBind.Quest
+	local bind = select(14, C_Item.GetItemInfo(item))
+	return bind ~= nil and bind ~= Enum.ItemBind.Quest and not seed.common[item]
 end
 
 -- The learned items to trust for a quest. The hand-in window names them for certain, and then they are the only ones. The
@@ -103,8 +105,10 @@ local function Learn(questID, index, count)
 		return toolkit:Trace(ns.module, "drop unsure", "quest", questID, "have", objective.numFulfilled, "recent", recent,
 			"matches", matches, "item", item)
 	end
-	if not SeedWants(questID)[item] then
-		local quest = ns.db.learned.quests[questID] or {}
+	local quest = ns.db.learned.quests[questID] or {}
+	local settled = false
+	for _, want in pairs(quest) do settled = settled or want.sure end
+	if not SeedWants(questID)[item] and (quest[item] or not settled) then
 		ns.db.learned.quests[questID] = quest
 		local want = quest[item] or { seen = 0 }
 		quest[item] = want
@@ -212,7 +216,8 @@ local function ReadLoot()
 end
 
 -- The hand-in window lists a quest's items by ID, the one place the client does, so it settles every match by count. One
--- item that is not ready leaves the quest as it was.
+-- item that is not ready leaves the quest as it was until QUEST_ITEM_UPDATE says the client has it (Blizzard's QuestFrame.lua
+-- waits the same way).
 local function ReadHandIn()
 	local questID = GetQuestID()
 	if not toolkit.Readable(questID) or not C_QuestLog.IsOnQuest(questID) then return end
@@ -221,7 +226,7 @@ local function ReadHandIn()
 		if GetQuestItemInfoLootType("required", index) == 0 then -- an item, not a currency
 			local link, _, _, count = GetQuestItemLink("required", index), GetQuestItemInfo("required", index)
 			local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
-			if not item then return end
+			if not item or select(14, C_Item.GetItemInfo(item)) == nil then return end
 			wants[item] = count
 		end
 	end
@@ -239,6 +244,7 @@ local function ReadHandIn()
 		end
 	end
 	ns.db.learned.quests[questID] = next(quest) and quest or nil
+	ns.RefreshMarks()
 end
 
 toolkit:EventFrame(ns.module, {
@@ -248,6 +254,7 @@ toolkit:EventFrame(ns.module, {
 	QUEST_ACCEPTED = Remember,
 	QUEST_WATCH_UPDATE = Remember,
 	QUEST_PROGRESS = ReadHandIn,
+	QUEST_ITEM_UPDATE = ReadHandIn,
 })
 
 -- What a newer seed covers leaves the saved data.
