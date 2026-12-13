@@ -28,6 +28,7 @@ local BOX_GAP = 6.4
 -- The box reaches 3 above the health bar and 2 below it, so its middle, and the level's, is half a unit over the bar's.
 local BOX_RAISE = 0.5
 local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), before the plate size setting scales it
+local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10, about the dark inside of the level box
 local PORTRAIT_SIZE = 13
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
@@ -206,7 +207,7 @@ function ns.UpdatePlate(unit)
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		PlaceOnPlate(mark, plate)
-		Paint(mark, kind, NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT, BOX_GAP, BOX_RAISE)
+		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, BOX_GAP, BOX_RAISE)
 		mark:Show()
 	elseif not want and mark then
 		plateMarks[plate] = nil
