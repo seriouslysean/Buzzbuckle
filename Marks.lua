@@ -204,7 +204,6 @@ function ns.UpdatePlate(unit)
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
 		Paint(mark, kind, PlaceOnPlate(mark, plate), BOX_GAP)
 		mark:Show()
-		if ns.PlateMarkShown then ns.PlateMarkShown(mark, plate) end
 	elseif not want and mark then
 		plateMarks[plate] = nil
 		pool:Release(mark)
