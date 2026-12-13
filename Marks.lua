@@ -13,14 +13,14 @@ local ICONS = {
 }
 -- C_QuestLog.GetQuestObjectives types.
 local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
--- The level box's gap (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml), at the health bar's own height.
-local BOX_GAP = 5
+-- The space the level box shows on the other side (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml), measured
+-- on the Deck to the bar's border, at the health bar's own height.
+local BOX_GAP = 6
 local BAR_HEIGHT = 13 -- SMALL_HEALTH_BAR_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), when the bar's is hidden
 local PORTRAIT_SIZE = BAR_HEIGHT
 -- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
 -- and to the left of its center.
 local RING_OFFSET = 21
-local POUCH_SCALE = 0.75 -- the pouch is solid where the other icons are thin, so at full height it looks bigger
 local CORNER_Y = 1 -- 1 sits above the center. A bottom-left build to compare lives on its own branch.
 -- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
 local PREBUILT, PER_FRAME = 20, 4
@@ -34,18 +34,20 @@ local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
 	mark:SetParent(holder)
 end)
 
+-- The gap is part of the mark, to the right of its icon. The plate's left icons collapse when hidden, and an offset from
+-- one goes with it.
 -- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
-local function Paint(mark, kind, height)
+local function Paint(mark, kind, height, gap)
 	kind = ns.preview or kind
-	local side = kind == "loot" and height * POUCH_SCALE or height
-	mark:SetSize(side, side)
+	mark:SetSize(height + (gap or 0), height)
+	mark.icon:SetSize(height, height)
 	mark.icon:SetAtlas(ICONS[kind] or ICONS.unsure)
 end
 
 local function MakeMark(mark)
 	if mark.icon then return end
 	mark.icon = mark:CreateTexture(nil, "OVERLAY")
-	mark.icon:SetAllPoints()
+	mark.icon:SetPoint("LEFT")
 end
 
 local built = 0
@@ -171,7 +173,7 @@ local function PlaceOnPlate(mark, plate)
 	-- the same way (Blizzard_NamePlates/Blizzard_NamePlates.xml, BuffListFrame). On a name-only plate they sit above the name.
 	local icons = frame.ClassificationFrame
 	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
-	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT", -BOX_GAP, 0)
+	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT")
 	return toolkit.Readable(height) and tonumber(height) or BAR_HEIGHT
 end
 
@@ -188,8 +190,9 @@ function ns.UpdatePlate(unit)
 			plateMarks[plate] = mark
 		end
 		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
-		Paint(mark, kind, PlaceOnPlate(mark, plate))
+		Paint(mark, kind, PlaceOnPlate(mark, plate), BOX_GAP)
 		mark:Show()
+		if ns.PlateMarkShown then ns.PlateMarkShown(mark, plate) end
 	elseif not want and mark then
 		plateMarks[plate] = nil
 		pool:Release(mark)
