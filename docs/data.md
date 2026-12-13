@@ -27,13 +27,15 @@ A quest wants an item.
 1. When a quest's item count rises, wait a second for the bags to catch up. Then take the item looted in the last 3 seconds that the bags now hold exactly as many of.
 2. Learn nothing when two items match. A later drop tells them apart.
 3. When an objective has matched several items, use the one seen most. Use none on a tie.
-4. When the quest is not in the seed, ask the client for the name of each item with known drops, by ID, and compare it with the quest's own text. Both strings are the client's, so any language works. Walk the names 20 at a time, ten times a second, ask the server for each missing one once a session, and listen for answers only while one is due. A fit replaces the matches for that objective. It is found again each session and never saved ("we can 100% query by ID to get item info", 2026-12-12).
+4. When the quest is newer than the seed (`last`), ask the client for the name of each item with known drops, by ID, and compare it with the quest's own text. Both strings are the client's, so any language works. Take the count and the "optional" wrapper off first, and keep a name's own numbers. Walk the names 20 at a time, ten times a second, ask the server for each missing one, never again for one that failed, and listen for answers only while one is due. A fit replaces the matches for that objective. It is found again each session and never saved ("we can 100% query by ID to get item info", 2026-12-12).
 5. When the hand-in window opens (`QUEST_PROGRESS`), take the items it lists. It is the one place the client gives their IDs. They replace every match.
 
 Save neither the seed's `common` items nor quest-bound ones, which the client links to their mobs itself. Drop at login what a newer seed covers.
 
 ## Known gaps
 
+- A new quest whose objective has words of its own, not its item's name, is found only by its first drop. Reach: not seen yet. The log's `item text` lines show it.
+- Two items of one name in a language both fit a new quest. Reach: none known among the items with known drops, beyond variants of one boss's head.
 - A mob is marked only after it has dropped the item once. A seeded mob is marked from the start, in a new quest too when the item's name fits the quest's text.
 - Cloth or a quest-bound item that the bags hold exactly as many of blocks a match. One of them may be the quest's own, so a guess could be wrong. Reach: most of all a quest that asks for one item, which has no later drop to try. Fix on: such a quest seen twice in a log.
 - An item won by a roll arrives after its loot window, so it may teach nothing.

@@ -18,8 +18,10 @@ local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
 local SETTLE_SECONDS = 1 -- the quest's count can rise before the bags' does, and another looted item matches meanwhile
 
 -- A seed row, "ID=value,value" on a line of its own with its values in base 36. The text opens with a line end.
+-- Found as plain text: a pattern tries every byte of the 28 KB, and a quest turned in reads dozens of rows.
 local function Row(text, id)
-	return text:match("\n" .. id .. "=([^\n]*)") or ""
+	local _, start = text:find("\n" .. id .. "=", 1, true)
+	return start and text:match("^[^\n]*", start + 1) or ""
 end
 
 -- Item ID to how many, for what the seed says a quest asks for.
@@ -35,11 +37,18 @@ end
 
 local SeedWants = ns.SeedWants
 
--- A text's letters alone. An objective's text is its item's name and a count, in an order and with marks that differ by
--- language, so the two are the same once those are gone. Chinese writes a wide colon, and French a wide space before its own.
+-- The client's own words around an objective that is optional, before or after it by language.
+local OPTIONAL_BEFORE, OPTIONAL_AFTER = OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION:match("^(.-)%%s(.*)$")
+
+-- A text without its count, spaces and marks. An objective's text is its item's name and a count, in an order and with
+-- marks that differ by language (QUEST_ITEMS_NEEDED), so the two are the same once those are gone. A name keeps its own
+-- numbers, which tell one page of a book from the next. Chinese can write a wide colon, and French a wide space before its own.
 local function Letters(text)
 	if not toolkit.Readable(text) then return "" end
-	return (text:gsub("\239\188\154", ""):gsub("\194\160", ""):gsub("[%d%s%p]", ""))
+	if OPTIONAL_BEFORE and text:sub(1, #OPTIONAL_BEFORE) == OPTIONAL_BEFORE and text:sub(#text - #OPTIONAL_AFTER + 1) == OPTIONAL_AFTER then
+		text = text:sub(#OPTIONAL_BEFORE + 1, #text - #OPTIONAL_AFTER)
+	end
+	return (text:gsub("%d+/%d+", "", 1):gsub("\239\188\154", ""):gsub("\194\160", ""):gsub("[%s%p]", ""))
 end
 
 -- Whether a quest's text names this item. Both strings are the client's own, so every language works.
@@ -50,10 +59,10 @@ end
 
 -- A quest the seed does not know may still want an item with known drops. One walk over those items' names serves every
 -- new objective, a few items a step, so neither a frame nor the server gets them all at once (toolkit docs/rules.md,
--- "Performance"). An item is asked of the server once a session.
+-- "Performance"). An item that fails to load is not asked for again. One that loaded can leave the client's memory, so it is.
 local NAMES_PER_STEP, STEP_SECONDS = 20, 0.1
 local places = {} -- an objective's letters to the quests that want them, while the walk is on
-local asking = {} -- item ID to true while the client loads it, false once it has answered
+local asking = {} -- item ID to true while the client loads it, false once that has failed
 local waiting = 0
 local queue, at, again
 local refreshLater = toolkit:Coalesce(ns.module, function() ns.RefreshMarks() end, nil, "item names found")
@@ -90,7 +99,7 @@ local function Step()
 		end
 		if C_Item.IsItemDataCachedByID(item) then
 			Compare(item)
-		elseif asking[item] == nil then
+		elseif asking[item] == nil and C_Item.DoesItemExistByID(item) then
 			asking[item], waiting = true, waiting + 1
 			nameFrame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 			C_Item.RequestLoadItemDataByID(item)
@@ -118,8 +127,8 @@ end
 nameFrame = toolkit:EventFrame(ns.module, {
 	ITEM_DATA_LOAD_RESULT = function(item, success)
 		if not asking[item] then return end
-		asking[item], waiting = false, waiting - 1
-		if success then Compare(item) end
+		asking[item], waiting = nil, waiting - 1
+		if success then Compare(item) else asking[item] = false end
 		EndWalk()
 	end,
 }, { later = { ITEM_DATA_LOAD_RESULT = true } })
@@ -130,6 +139,8 @@ local function Ask(questID, index, objective)
 	asked[questID] = asked[questID] or {}
 	if letters == "" or asked[questID][index] == letters then return end
 	asked[questID][index] = letters
+	-- question item text: is a new quest's objective its item's name and a count, or words of its own that no name fits?
+	toolkit:Trace(ns.module, "item text", "quest", questID, "objective", index, "text", (toolkit.Describe(objective.text)))
 	places[letters] = places[letters] or {}
 	table.insert(places[letters], { quest = questID, index = index, need = objective.numRequired })
 	Walk()
@@ -247,7 +258,8 @@ local function ReadProgress(questID)
 	for index, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
 		if objective.type == "item" then
 			now[index] = objective.numFulfilled
-			if not objective.finished and not next(SeedWants(questID)) then Ask(questID, index, objective) end
+			-- The seed was made from every quest up to its last, so one of those without a row wants nothing the names could find.
+			if not objective.finished and questID > seed.last then Ask(questID, index, objective) end
 			if before[index] and before[index] < objective.numFulfilled then
 				C_Timer.After(SETTLE_SECONDS, function()
 					Learn(questID, index, objective.numFulfilled)

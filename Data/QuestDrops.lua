@@ -5,8 +5,9 @@ local _, ns = ...
 -- Text, since a table per quest and item takes about six times the memory. Drops.lua unpacks only what is needed.
 -- Each text opens with an empty line, so every row follows a line end.
 -- quests: quest ID = item:how many, ... items: item ID = creature, ... Values are in base 36.
--- common: items too widely dropped to mark or learn.
+-- common: items too widely dropped to mark or learn. last: the highest quest ID in the source.
 ns.QUEST_DROPS = {
+	last = 9665,
 	common = {
 		[2589] = true, -- Linen Cloth
 		[2592] = true, -- Wool Cloth

@@ -101,8 +101,9 @@ def main(argv):
         if int(r["mincountOrRef"]) > 0 and chance >= MIN_CHANCE:
             drops.setdefault(r["item"], set()).update(looters.get(r["entry"], []))
 
-    quests, kept, wide = {}, set(), {}
+    quests, kept, wide, last = {}, set(), {}, 0
     for quest in table(sql, "quest_template"):
+        last = max(last, int(quest["entry"]))
         for slot in range(1, 5):
             item, need = quest[f"ReqItemId{slot}"], int(quest[f"ReqItemCount{slot}"])
             if item not in items or items[item]["bonding"] == QUEST_BOUND or not drops.get(item) or need < 1:
@@ -133,8 +134,9 @@ def main(argv):
         "-- Text, since a table per quest and item takes about six times the memory. Drops.lua unpacks only what is needed.",
         "-- Each text opens with an empty line, so every row follows a line end.",
         "-- quests: quest ID = item:how many, ... items: item ID = creature, ... Values are in base 36.",
-        "-- common: items too widely dropped to mark or learn.",
+        "-- common: items too widely dropped to mark or learn. last: the highest quest ID in the source.",
         "ns.QUEST_DROPS = {",
+        f"\tlast = {last},",
         "\tcommon = {",
     ]
     lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted(wide.items())]
