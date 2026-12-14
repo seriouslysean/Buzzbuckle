@@ -18,7 +18,7 @@ local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
 local SETTLE_SECONDS = 1 -- the quest's count can rise before the bags' does, and another looted item matches meanwhile
 
 -- A seed row, "ID=value,value" on a line of its own with its values in base 36. The text opens with a line end.
--- Found as plain text: a pattern tries every byte of the 28 KB, and a quest turned in reads dozens of rows.
+-- Found as plain text: a pattern tries every byte of the 20 KB, and a quest turned in reads dozens of rows.
 local function Row(text, id)
 	local _, start = text:find("\n" .. id .. "=", 1, true)
 	return start and text:match("^[^\n]*", start + 1) or ""
@@ -159,7 +159,7 @@ end
 
 local SeedCreatures = ns.SeedCreatures
 
--- The client links a quest-bound item to its mobs itself, and cloth drops everywhere, so neither is saved.
+-- The client links a quest-bound item, and a few others, to their mobs itself, and cloth drops everywhere, so none is saved.
 -- An item the client has not loaded yet has no binding to read, so it waits for the next read.
 local function Ordinary(item)
 	local bind = select(14, C_Item.GetItemInfo(item))

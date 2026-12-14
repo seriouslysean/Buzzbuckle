@@ -4,7 +4,7 @@
 
 The order is the game's own data, then the seed, then play ("infer as much as possible from game data, fill only where we need to, save and share", 2026-12-12).
 
-- Seed: `Data/QuestDrops.lua` (`ns.QUEST_DROPS`), shipped, made by `tools/quest_drops.py`. It holds only ordinary items the client names no quest for.
+- Seed: `Data/QuestDrops.lua` (`ns.QUEST_DROPS`), shipped, made by `tools/quest_drops.py`. It holds only ordinary items, less those the client's cache shows it names on every mob (4) and those no quest the server answers for asks for (70). Approved 2026-12-14.
   - It is text. `Drops.lua` unpacks the rows of the quests in the log and drops them when the quest goes.
   - Measured on the Mac in LuaJIT, 2026-12-12: 27 KB of memory, against 174 KB as tables.
 - Learned: `BuzzbuckleDB.learned`, account-wide, what play showed and the seed lacks.

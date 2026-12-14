@@ -14,6 +14,11 @@ The client names a mob for a quest item in two cases. They explain all 57 named 
 - The mob's own record lists the item.
 - The quest's objective for the item lists extra entries. Quest 384 has four, one for each kind of crag boar. What the entries name is not known.
 
+Keep the answers in `CLIENT_NAMES` and `NO_QUEST` in `tools/quest_drops.py`.
+
+- Eleven more items have entries for at least some of their mobs. Keep them until seen in game.
+- On a client update, empty both sets, regenerate and deploy before the sweep. It asks only for what the list holds.
+
 Read both from the client's cache, with no need to have the quest.
 
 1. Press Read beside All Quest Drops in a working build's options. It asks 60 first. Press it again for the rest when chat says to, about 8 minutes.

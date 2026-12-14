@@ -2,7 +2,7 @@
 """Generate Data/QuestDrops.lua: the creatures that drop each ordinary item a quest asks for.
 
 The client's unit tooltip names a quest on a mob that drops a quest-bound item, but not on every one that drops an
-ordinary item (docs/design.md). This covers every ordinary one, those the client names too.
+ordinary item (docs/design.md). This covers the ordinary ones, less the items in CLIENT_NAMES and NO_QUEST.
 
 Input (downloaded by hand, never committed): cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 
@@ -22,6 +22,17 @@ SOURCE = "cmangos/classic-db 28ef625 quest_template, item_template, creature_tem
 MIN_CHANCE = 5
 MAX_CREATURES = 150  # the widest kept item has 141 creatures, the narrowest cloth 340
 QUEST_BOUND = "4"
+# From the client's own cache, build 71346 (docs/dev.md, "Which rows the game covers"). Read again on a client update.
+# The client names every listed creature for these itself.
+CLIENT_NAMES = {2296, 2798, 2886, 3164}
+# The server answered for no quest that asks for these.
+NO_QUEST = {
+    3466, 4265, 7080, 8150, 8152, 8244, 9061, 11382, 12804, 14227, 16666, 16667, 17010, 17011, 18143, 18144, 18145,
+    18146, 18147, 18206, 18207, 18704, 18705, 18944, 18945, 19018, 20384, 20407, 20514, 20515, 20866, 20868, 20869,
+    20870, 20871, 20872, 20873, 20884, 20885, 20886, 20888, 20889, 20890, 20926, 20927, 20928, 20929, 20930, 20931,
+    20932, 20933, 20944, 21024, 22354, 22355, 22356, 22358, 22361, 22362, 22363, 22365, 22368, 22369, 22370, 22372,
+    22373, 22374, 22375, 22376, 22637,
+}
 DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 VALUE = re.compile(r"'((?:[^'\\]|\\.|'')*)'|([^,()']+)")
 
@@ -101,12 +112,17 @@ def main(argv):
         if int(r["mincountOrRef"]) > 0 and chance >= MIN_CHANCE:
             drops.setdefault(r["item"], set()).update(looters.get(r["entry"], []))
 
-    quests, kept, wide, last = {}, set(), {}, 0
+    quests, kept, wide, named, last = {}, set(), {}, {}, 0
     for quest in table(sql, "quest_template"):
         last = max(last, int(quest["entry"]))
         for slot in range(1, 5):
             item, need = quest[f"ReqItemId{slot}"], int(quest[f"ReqItemCount{slot}"])
             if item not in items or items[item]["bonding"] == QUEST_BOUND or not drops.get(item) or need < 1:
+                continue
+            if int(item) in CLIENT_NAMES:
+                named[int(item)] = items[item]["name"]
+                continue
+            if int(item) in NO_QUEST:
                 continue
             if len(drops[item]) > MAX_CREATURES:
                 wide[int(item)] = items[item]["name"]
@@ -119,7 +135,7 @@ def main(argv):
     item_rows = {int(item): ",".join(base36(npc) for npc in sorted(drops[item])) for item in sorted(kept, key=int)}
     entries = {f"quests[{quest}]": row for quest, row in quest_rows.items()}
     entries.update({f"items[{item}]": row for item, row in item_rows.items()})
-    entries.update({f"common[{item}]": "true" for item in wide})
+    entries.update({f"common[{item}]": "true" for item in {**wide, **named}})
 
     old = read_existing()
     changed = [key for key in old if entries.get(key) != old[key]]
@@ -134,12 +150,12 @@ def main(argv):
         "-- Text, since a table per quest and item takes about six times the memory. Drops.lua unpacks only what is needed.",
         "-- Each text opens with an empty line, so every row follows a line end.",
         "-- quests: quest ID = item:how many, ... items: item ID = creature, ... Values are in base 36.",
-        "-- common: items too widely dropped to mark or learn. last: the highest quest ID in the source.",
+        "-- common: items never to mark or learn, too widely dropped or named on their mobs by the client. last: the highest quest ID in the source.",
         "ns.QUEST_DROPS = {",
         f"\tlast = {last},",
         "\tcommon = {",
     ]
-    lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted(wide.items())]
+    lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted({**wide, **named}.items())]
     lines += ["\t},"]
     for block, rows in (("quests", quest_rows), ("items", item_rows)):
         lines += [f"\t{block} = [[", ""] + [f"{key}={row}" for key, row in rows.items()] + ["]],"]
