@@ -74,8 +74,8 @@ ns.share = toolkit:NewShare(ns.module, {
 		end
 		return changed
 	end,
-	-- Friends' finds are kept at every level. The level only says whether they show.
-	sending = function() return ns.db.enabled ~= false and toolkit:SharesFinds(ns.module) end,
+	-- Finds go out and come in at every level. The level only says whether friends' finds show.
+	sending = function() return ns.db.enabled ~= false end,
 	receiving = function() return ns.db.enabled ~= false end,
 	changed = function()
 		if heard > 0 and ns.db.chatAlerts ~= false and toolkit.TakesFriends(ns.db) then toolkit:Say(ns.module, ns.voice.dropsHeard, heard) end

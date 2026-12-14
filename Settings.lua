@@ -12,10 +12,9 @@ function ns.InitSettings()
 		ns.RefreshMarks()
 		ns.share:Update()
 	end
-	local level, shareFinds = toolkit:SourceRows(module, ns.db, { label = L["Track Drops From"],
+	local level = toolkit:SourceRows(module, ns.db, { label = L["Track Drops From"],
 		self = L["Tracks only the quest drops you find yourself."], friends = true, onChange = ns.RefreshMarks,
-		shareTooltip = L["Sends quest drops you find to party, guild and friends who use Buzzbuckle."],
-		shareNote = L["Others can tell your characters are one player."] })
+		shareTooltip = L["Party, guild and friends with Buzzbuckle get your finds and can tell your characters are linked."] })
 	local sections = {
 		{ heading = GENERAL, place = "features", rows = {
 			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = Enabled,
@@ -29,7 +28,7 @@ function ns.InitSettings()
 			{ kind = "checkbox", key = "chatAlerts", label = L["Show Chat Alerts"], default = true, under = "enabled",
 				tooltip = L["Display a message in chat for new quest drops you or your friends find."] },
 		} },
-		{ heading = L["Quest Drops"], place = "sources", rows = { level, shareFinds } },
+		{ heading = L["Quest Drops"], place = "sources", rows = { level } },
 	}
 	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
