@@ -228,10 +228,12 @@ local function Match(questID, index, item, need, bodies)
 	if not Ordinary(item) then return end
 	local quest = ns.db.learned.quests[questID] or {}
 	local settled = named[questID] ~= nil and named[questID][index] ~= nil
+	local news = false -- whether the count sent before is wrong now
 	for _, want in pairs(quest) do settled = settled or want.sure end
 	if not SeedWants(questID)[item] and (quest[item] or not settled) then
 		ns.db.learned.quests[questID] = quest
 		local want = quest[item] or { seen = 0 }
+		news = want.need ~= need
 		quest[item] = want
 		want.objective, want.need, want.seen = index, need, want.seen + 1
 		want.build = select(2, GetBuildInfo())
@@ -239,7 +241,7 @@ local function Match(questID, index, item, need, bodies)
 		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
 	end
 	local wanted = LearnedWants(questID)[item] ~= nil
-	ns.OfferQuest(questID)
+	ns.OfferQuest(questID, news and item)
 	for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
 	refreshLater()
 end
@@ -292,21 +294,29 @@ local function ReadProgress(questID)
 end
 
 -- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it: an
--- item counts only while an objective asks for exactly that many and no item is known for it yet. A hand-in's beats a guess.
+-- item counts only while an unfinished objective asks for exactly that many and no item still short is known for it. A
+-- hand-in's item beats a guess. More items than open objectives is a tie, and takes none.
 local function HeardWants(questID, heard, own)
-	local open, certain, wants = {}, {}, {}
+	local open, certain, fits, wants = {}, {}, {}, {}
 	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
-		if objective.type == "item" then open[objective.numRequired] = (open[objective.numRequired] or 0) + 1 end
+		local need = objective.numRequired
+		if objective.type == "item" and not objective.finished then open[need] = (open[need] or 0) + 1 end
 	end
 	local seeded = SeedWants(questID)
 	for _, held in ipairs({ seeded, own }) do
-		for _, need in pairs(held) do open[need] = (open[need] or 0) - 1 end
+		for item, need in pairs(held) do
+			if C_Item.GetItemCount(item) < need then open[need] = (open[need] or 0) - 1 end
+		end
 	end
 	for _, want in pairs(heard) do certain[want.need] = certain[want.need] or want.sure end
 	for item, want in pairs(heard) do
-		if (open[want.need] or 0) > 0 and (want.sure or not certain[want.need]) and not (seeded[item] or own[item]) then
-			wants[item] = want.need
+		local need = want.need
+		if (want.sure or not certain[need]) and not (seeded[item] or own[item]) and C_Item.GetItemCount(item) < need then
+			wants[item], fits[need] = need, (fits[need] or 0) + 1
 		end
+	end
+	for item, need in pairs(wants) do
+		if fits[need] > (open[need] or 0) then wants[item] = nil end
 	end
 	return wants
 end
