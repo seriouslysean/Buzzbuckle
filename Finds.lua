@@ -80,6 +80,7 @@ ns.share = toolkit:NewShare(ns.module, {
 	changed = function()
 		if heard > 0 and ns.db.chatAlerts ~= false then toolkit:Say(ns.module, ns.voice.dropsHeard, heard) end
 		heard = 0
+		ns.FindShared()
 		ns.RefreshMarks()
 	end,
 })

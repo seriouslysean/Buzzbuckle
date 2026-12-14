@@ -26,9 +26,10 @@ A quest wants an item.
 
 1. When a quest's item count rises, wait a second for the bags to catch up. Then take the item looted in the last 3 seconds that the bags now hold exactly as many of.
 2. Learn nothing when two items match. A later drop tells them apart.
+   - Count a body once for each quest and item. Drop a match when its one loot also fits another objective. Start again when a later loot fits another objective.
 3. When an objective has matched several items, use the one seen most. Use none on a tie.
 4. When the quest is newer than the seed (`last`), ask the client for the name of each item with known drops, by ID, and compare it with the quest's own text. Both strings are the client's, so any language works. Take the count and the "optional" wrapper off first, and keep a name's own numbers. Walk the names 20 at a time, ten times a second, ask the server for each missing one, never again for one that failed, and listen for answers only while one is due. A fit replaces the matches for that objective. It is found again each session and never saved ("we can 100% query by ID to get item info", 2026-12-12).
-5. When the hand-in window opens (`QUEST_PROGRESS`), take the items it lists. It is the one place the client gives their IDs. They replace every match, and the seed's own row for that quest. Keep them all, so no later match by count on another character replaces them.
+5. When the hand-in window opens (`QUEST_PROGRESS`), take the items it lists. It is the one place the client gives their IDs. They replace every match, and the seed's own row for that quest. Keep them all, and let no later match by count change them.
 
 Match neither the seed's `common` items nor quest-bound ones, which the client links to their mobs itself. Drop at login what a newer seed covers, except what a hand-in window named. Learn nothing while the addon is off.
 
@@ -59,5 +60,5 @@ Send what play taught to friends, guild and group, and take theirs in ("I could 
 - A mob is marked only after it has dropped the item once. A seeded mob is marked from the start, in a new quest too when the item's name fits the quest's text.
 - Cloth or a quest-bound item that the bags hold exactly as many of blocks a match. One of them may be the quest's own, so a guess could be wrong. Reach: most of all a quest that asks for one item, which has no later drop to try. Fix on: such a quest seen twice in a log.
 - An item won by a roll arrives after its loot window, so it may teach nothing.
-- The quest log hides quests under a header collapsed since login. One with no known drop is first seen when its count rises, so that rise teaches nothing. Reach: a new quest in a collapsed zone that asks for one item. Fix on: a missed drop in a log. The fix saves each character's active quests.
+- The quest log hides quests under a header collapsed since login. One with no known drop, the seed's, the player's or a friend's, is first seen when its count rises, so that rise teaches nothing. Reach: a new quest in a collapsed zone that asks for one item. Fix on: a missed drop in a log. The fix saves each character's active quests.
 - A quest-bound item the client fails to link is never learned. In WotLK sniff data 16 of 753 are unlinked. Never seen on Forever. Fix on: a needed mob with no mark whose item is quest-bound.

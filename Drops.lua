@@ -11,6 +11,7 @@ local known = {} -- item ID to true, for every item the active quests are known 
 local progress = {} -- quest ID to each item objective's count, as last read
 local looted = {} -- item ID to when it was last looted and its bodies, as GUID to creature ID
 local counted = {} -- body GUID and item ID to true: a window is read more than once
+local matched = {} -- quest ID, item ID and body GUID to true: one loot is evidence for a quest once
 local named = {} -- quest ID to each objective's items and how many, found by the client's own names for them
 local asked = {} -- quest ID to each objective's letters, as compared with those names
 local seedWants, seedCreatures = {}, {} -- the seed's rows for the active quests, unpacked
@@ -220,21 +221,44 @@ local function Credit(item, guid, creature, wanted)
 end
 
 -- An item new to the client has no binding to read until it loads, and its loot is seen once, so the read waits for it.
+-- The addon can be turned off in that wait.
 local function WhenLoaded(item, read)
 	if C_Item.IsItemDataCachedByID(item) then return read() end
-	Item:CreateFromItemID(item):ContinueOnItemLoad(read)
+	Item:CreateFromItemID(item):ContinueOnItemLoad(function()
+		if ns.db.enabled ~= false then read() end
+	end)
 end
 
--- Keeps the one item that matched an objective, and the bodies it came from.
+-- Whether any of these bodies has not yet taught the quest about the item.
+local function NewEvidence(questID, item, bodies)
+	local new = false
+	for guid in pairs(bodies) do
+		local key = questID .. ":" .. item .. ":" .. guid
+		if not matched[key] then matched[key], new = true, true end
+	end
+	return new
+end
+
+-- Keeps the one item that matched an objective, and the bodies it came from. A hand-in's answer is never changed by a match.
+-- One loot that fits two objectives says nothing of which, so a match it alone made is dropped. A new loot that fits another
+-- objective than before starts the count again.
 local function Match(questID, index, item, need, bodies)
 	if not Ordinary(item) then return end
 	local quest = ns.db.learned.quests[questID] or {}
-	local settled = named[questID] ~= nil and named[questID][index] ~= nil
+	local settled, sure = named[questID] ~= nil and named[questID][index] ~= nil, false
 	local news = false -- whether the count sent before is wrong now
-	for _, want in pairs(quest) do settled = settled or want.sure end
-	if not SeedWants(questID)[item] and (quest[item] or not settled) then
+	for _, want in pairs(quest) do sure = sure or want.sure end
+	local want = quest[item]
+	local open = not sure and not SeedWants(questID)[item] and (want or not settled)
+	if open and not NewEvidence(questID, item, bodies) then
+		if want and want.objective ~= index and want.seen == 1 then
+			if want.rev then ns.share:Forget(want) end
+			quest[item] = nil
+		end
+	elseif open then
 		ns.db.learned.quests[questID] = quest
-		local want = quest[item] or { seen = 0 }
+		want = want or { seen = 0 }
+		if want.objective ~= index then want.seen = 0 end
 		news = want.need ~= need
 		quest[item] = want
 		want.objective, want.need, want.seen = index, need, want.seen + 1
@@ -275,9 +299,9 @@ local function Learn(questID, index, count)
 end
 
 -- Whether the quest still lacks an item. A count that rose since the last read is a chance to learn.
-local function ReadProgress(questID)
+local function ReadProgress(questID, objectives)
 	local before, now, short = progress[questID] or {}, {}, false
-	for index, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+	for index, objective in ipairs(objectives) do
 		if objective.type == "item" then
 			now[index] = objective.numFulfilled
 			-- The seed was made from every quest up to its last, so one of those without a row wants nothing the names could find.
@@ -298,9 +322,9 @@ end
 -- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it: an
 -- item counts only while an unfinished objective asks for exactly that many and no item still short is known for it. A
 -- hand-in's item beats a guess. More items than open objectives is a tie, and takes none.
-local function HeardWants(questID, heard, own)
+local function HeardWants(questID, heard, own, objectives)
 	local open, certain, fits, wants = {}, {}, {}, {}
-	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+	for _, objective in ipairs(objectives) do
 		local need = objective.numRequired
 		if objective.type == "item" and not objective.finished then open[need] = (open[need] or 0) + 1 end
 	end
@@ -351,21 +375,30 @@ function ns.ReadDrops()
 			named[questID], asked[questID] = nil, nil
 			wipe(seedCreatures)
 		else
-			local short = ReadProgress(questID)
+			local objectives = C_QuestLog.GetQuestObjectives(questID) or {}
+			local short = ReadProgress(questID, objectives)
 			local wants, sure = LearnedWants(questID)
 			local heard = listening and ns.db.shared[questID] or {}
 			if not sure then
 				NeedItems(SeedWants(questID), short, heard)
-				NeedItems(HeardWants(questID, heard, wants), short, heard)
+				if next(heard) then NeedItems(HeardWants(questID, heard, wants, objectives), short, heard) end
 			end
 			NeedItems(wants, short, heard)
 		end
 	end
 end
 
+-- Quests known from what others sent, asked for again when more arrives.
+function ns.FindShared()
+	for questID in pairs(ns.db.shared) do
+		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+	end
+end
+
 -- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
 -- name the rest.
 local function FindKnown()
+	ns.FindShared()
 	for id in seed.quests:gmatch("\n(%d+)=") do
 		local questID = tonumber(id)
 		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
