@@ -119,6 +119,22 @@ local function Listed(questID)
 	return rows
 end
 
+-- Creature ID to its listed rows, so a plate looks up its own mob and does not build every quest's rows again. Kept with the quest IDs.
+local rowsFor
+local function RowsFor(creature)
+	if not rowsFor then
+		rowsFor = {}
+		for questID in pairs(QuestIDs()) do
+			for _, row in ipairs(Listed(questID)) do
+				row.quest = questID
+				rowsFor[row.creature] = rowsFor[row.creature] or {}
+				table.insert(rowsFor[row.creature], row)
+			end
+		end
+	end
+	return rowsFor[creature] or {}
+end
+
 -- question list check: for each mob a list names for an active quest, does the client's own tooltip name that quest too, so the
 -- list row is not needed? One line each time an answer changes.
 local listAnswers = {}
@@ -129,19 +145,16 @@ local function ListCheck(unit)
 	if not data or not toolkit.Readable(data.lines) then return end
 	local quests, hidden = GameQuests(data)
 	if next(quests) then gameNamed[creature] = true end
-	for questID in pairs(QuestIDs()) do
-		for _, row in ipairs(Listed(questID)) do
-			if row.creature == creature then
-				local game = hidden and "hidden" or quests[questID] == nil and "silent" or quests[questID] and "open" or "done"
-				local key = questID .. ":" .. row.item .. ":" .. creature .. ":" .. row.from
-				if listAnswers[key] ~= game then
-					listAnswers[key] = game
-					toolkit:Trace(ns.module, "list check", "quest", questID, "item", row.item, "creature", creature, "from", row.from,
-						"game", game, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
-						"in_area", toolkit.Describe(C_Minimap.IsInsideQuestBlob(questID)), "bags", C_Item.GetItemCount(row.item),
-						"dead", (toolkit.Describe(UnitIsDead(unit))))
-				end
-			end
+	for _, row in ipairs(RowsFor(creature)) do
+		local questID = row.quest
+		local game = hidden and "hidden" or quests[questID] == nil and "silent" or quests[questID] and "open" or "done"
+		local key = questID .. ":" .. row.item .. ":" .. creature .. ":" .. row.from
+		if listAnswers[key] ~= game then
+			listAnswers[key] = game
+			toolkit:Trace(ns.module, "list check", "quest", questID, "item", row.item, "creature", creature, "from", row.from,
+				"game", game, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
+				"in_area", toolkit.Describe(C_Minimap.IsInsideQuestBlob(questID)), "bags", C_Item.GetItemCount(row.item),
+				"dead", (toolkit.Describe(UnitIsDead(unit))))
 		end
 	end
 end
@@ -302,25 +315,6 @@ if not toolkit.IsTester(ns.module) then
 		description = "Ask the game about every quest and mob on the drop list" })
 end
 
--- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives?
-local dropLines = {}
-local function QuestDropLines(why)
-	local count, read = GetNumQuestItemDrops, GetQuestLogItemDrop
-	for questID, index in pairs(QuestIDs()) do
-		local number, texts = count and index > 0 and count(index) or nil, {}
-		for drop = 1, read and number or 0 do
-			local text, kind, finished = read(drop, index)
-			table.insert(texts, toolkit.Describe(kind) .. ":" .. toolkit.Describe(finished) .. ":" .. toolkit.Describe(text))
-		end
-		local line = toolkit.Describe(number) .. table.concat(texts, "|")
-		if dropLines[questID] ~= line then
-			dropLines[questID] = line
-			toolkit:Trace(ns.module, "quest drops", "why", why, "quest", questID, "exists", count ~= nil, "count", toolkit.Describe(number),
-				"texts", (table.concat(texts, "|")))
-		end
-	end
-end
-
 -- question loot quest: does the loot window say which quest an ordinary item is for, so its item needs no list?
 local lootSeen = {}
 local function LootQuest()
@@ -340,38 +334,8 @@ local function LootQuest()
 	end
 end
 
--- question bag quest: does an item in the bags name its quest, by the bag's own answer or its tooltip's quest lines? One line for
--- each answer that changes.
-local bagAnswers = {}
-local function BagQuests()
-	for bag = 0, NUM_BAG_SLOTS do
-		for slot = 1, C_Container.GetContainerNumSlots(bag) do
-			local item = C_Container.GetContainerItemID(bag, slot)
-			local info = item and C_Container.GetContainerItemQuestInfo(bag, slot)
-			if info then
-				local data, lines = C_TooltipInfo.GetBagItem(bag, slot), {}
-				for _, line in ipairs(data and toolkit.Readable(data.lines) and data.lines or {}) do
-					local kind = toolkit.Readable(line.type) and QUEST_LINES[line.type]
-					if kind then table.insert(lines, kind .. ":" .. toolkit.Describe(line.id)) end
-				end
-				local answer = toolkit.Describe(info.isQuestItem) .. toolkit.Describe(info.questID) .. table.concat(lines, ",")
-				if bagAnswers[item] ~= answer then
-					bagAnswers[item] = answer
-					toolkit:Trace(ns.module, "bag quest", "item", item, "quest_item", toolkit.Describe(info.isQuestItem),
-						"quest", toolkit.Describe(info.questID), "active", toolkit.Describe(info.isActive),
-						"lines", #lines > 0 and table.concat(lines, ",") or "-")
-				end
-			end
-		end
-	end
-end
-
 -- One pass after each quest change, not one for each event of it.
-local lookAgain = toolkit:Coalesce(ns.module, function()
-	QuestDropLines("change")
-	BagQuests()
-	AskListed()
-end, nil, "quest sources log")
+local lookAgain = toolkit:Coalesce(ns.module, AskListed, nil, "quest sources log")
 
 -- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
 local function UnitRead(unit, why)
@@ -426,9 +390,8 @@ local nextFrame = toolkit:Coalesce(ns.module, function() Shown("next frame") end
 local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
-	questIDs = nil
+	questIDs, rowsFor = nil, nil
 	Objectives("world")
-	QuestDropLines("world")
 	lookAgain()
 end
 
@@ -468,7 +431,7 @@ end
 
 -- question quest changed: which quest events fire for kill credit, loot, abandon and turn-in, and in what order?
 local function QuestChanged(event, ...)
-	questIDs = nil
+	questIDs, rowsFor = nil, nil
 	toolkit:Trace(ns.module, "quest changed", "event", event, "id", (toolkit.Describe((...))))
 end
 

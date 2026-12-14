@@ -15,6 +15,12 @@ They also gave the right answer for quest 4161 before it was taken. The client n
 - The mob's own record lists the item.
 - The quest's objective for the item lists extra entries. Quest 384 has four, one for each kind of crag boar. What the entries name is not known.
 
+Three other places do not name the quest of an ordinary item. Do not log them again (Deck log, builds 71346 and 71427, 2026-12-14).
+
+- `GetNumQuestItemDrops` gave 0 in all 235 answers.
+- `C_Container.GetContainerItemQuestInfo` named a quest only for an item that starts one. The item's tooltip had no quest line.
+- `GetLootSlotInfo` gave no quest for such an item.
+
 Keep the answers in `CLIENT_NAMES` and `NO_QUEST` in `tools/quest_drops.py`.
 
 - Eleven more items have entries for at least some of their mobs. Keep them until seen in game.
