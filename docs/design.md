@@ -27,6 +27,10 @@
 - Give it its own checkbox, on by default.
 - Say one line in chat the first time the player's own loot shows that a kind of mob drops an item a quest wants, behind "Show Chat Alerts". Approved 2026-12-12 ("New quest drops").
 - Say nothing for a drop the seed already holds.
+- Offer Friends and Self Found under "Track Drops From", Friends by default, and "Share My Finds" beside it, as Recipe Vacuum does. Approved 2026-12-13.
+- Say one line in chat for each batch of drops others sent that are new here, behind "Show Chat Alerts". Approved 2026-12-13.
+- Never post quest progress in chat ("I hate that", 2026-12-13).
+- Ship the drop list on for everyone, at Self Found too, an exception to kit decision 0021. The quest's text tells the player where to look, and the client gives an addon nothing to infer it from ("the drop list is a necessary evil", 2026-12-13).
 - Give no switch per kind of mark. Decided 2026-12-12 ("No, keep it small").
 
 ## How it reads a need

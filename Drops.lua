@@ -210,7 +210,9 @@ local function Credit(item, guid, creature, wanted)
 	local creatures = ns.db.learned.items[item] or {}
 	ns.db.learned.items[item] = creatures
 	if wanted and not creatures[creature] then Announce(item, guid) end
+	local new = not creatures[creature]
 	creatures[creature] = (creatures[creature] or 0) + 1
+	if new then ns.OfferItem(item) end
 	-- question drop learned: which mobs does play teach for an item, and how often does each drop it?
 	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature])
 end
@@ -237,6 +239,7 @@ local function Match(questID, index, item, need, bodies)
 		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
 	end
 	local wanted = LearnedWants(questID)[item] ~= nil
+	ns.OfferQuest(questID)
 	for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
 	refreshLater()
 end
@@ -288,13 +291,34 @@ local function ReadProgress(questID)
 	return short
 end
 
+-- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it: an
+-- item counts only while an objective asks for exactly that many and no item is known for it yet. A hand-in's beats a guess.
+local function HeardWants(questID, heard, own)
+	local open, certain, wants = {}, {}, {}
+	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+		if objective.type == "item" then open[objective.numRequired] = (open[objective.numRequired] or 0) + 1 end
+	end
+	local seeded = SeedWants(questID)
+	for _, held in ipairs({ seeded, own }) do
+		for _, need in pairs(held) do open[need] = (open[need] or 0) - 1 end
+	end
+	for _, want in pairs(heard) do certain[want.need] = certain[want.need] or want.sure end
+	for item, want in pairs(heard) do
+		if (open[want.need] or 0) > 0 and (want.sure or not certain[want.need]) and not (seeded[item] or own[item]) then
+			wants[item] = want.need
+		end
+	end
+	return wants
+end
+
 -- Two items of one quest can need the same count, so the bags say which is short, not the objective.
-local function NeedItems(wants, short)
+local function NeedItems(wants, short, heard)
 	for item, count in pairs(wants) do
 		known[item] = true
 		if short and C_Item.GetItemCount(item) < count then
 			for creature in pairs(SeedCreatures(item)) do needed[creature] = true end
 			for creature in pairs(ns.db.learned.items[item] or {}) do needed[creature] = true end
+			for creature in pairs(heard[item] and heard[item].creatures or {}) do needed[creature] = true end
 		end
 	end
 end
@@ -304,6 +328,7 @@ function ns.ReadDrops()
 	if ns.db.enabled == false then return wipe(progress) end
 	wipe(needed)
 	wipe(known)
+	local listening = toolkit.TakesFriends(ns.db)
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader then active[info.questID] = true end
@@ -316,8 +341,12 @@ function ns.ReadDrops()
 		else
 			local short = ReadProgress(questID)
 			local wants, sure = LearnedWants(questID)
-			if not sure then NeedItems(SeedWants(questID), short) end
-			NeedItems(wants, short)
+			local heard = listening and ns.db.shared[questID] or {}
+			if not sure then
+				NeedItems(SeedWants(questID), short, heard)
+				NeedItems(HeardWants(questID, heard, wants), short, heard)
+			end
+			NeedItems(wants, short, heard)
 		end
 	end
 end
@@ -394,12 +423,18 @@ local function ReadHandIn()
 			"learned", (ns.db.learned.quests[questID] or {})[item] ~= nil)
 	end
 	-- Every item is kept, one no mark needs too: the row is what stops a later match by count on another character.
-	local quest = {}
-	for item, count in pairs(wants) do
-		local old = (ns.db.learned.quests[questID] or {})[item]
-		quest[item] = { need = count, seen = old and old.seen or 0, sure = true, build = select(2, GetBuildInfo()) }
-	end
+	local before, quest = ns.db.learned.quests[questID] or {}, {}
 	ns.db.learned.quests[questID] = quest
+	for item, count in pairs(wants) do
+		local want = before[item] or { seen = 0 }
+		local news = not want.sure or want.need ~= count
+		want.need, want.sure, want.build = count, true, select(2, GetBuildInfo())
+		quest[item] = want
+		if news then ns.OfferQuest(questID, item) end
+	end
+	for item, want in pairs(before) do
+		if not quest[item] and want.rev then ns.share:Forget(want) end
+	end
 	named[questID] = nil -- the window's answer beats a name's
 	ns.RefreshMarks()
 end
@@ -426,6 +461,13 @@ function ns.PruneLearned()
 			if wants[item] and not wants[item].sure then wants[item] = nil end
 		end
 		if not next(wants) then learned.quests[questID] = nil end
+	end
+	for questID, quest in pairs(ns.db.shared) do
+		for item, want in pairs(quest) do
+			for creature in pairs(SeedCreatures(item)) do want.creatures[creature] = nil end
+			if not next(want.creatures) then quest[item] = nil end
+		end
+		if not next(quest) then ns.db.shared[questID] = nil end
 	end
 	wipe(seedCreatures)
 	wipe(seedWants)

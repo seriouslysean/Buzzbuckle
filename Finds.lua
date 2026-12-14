@@ -1,0 +1,114 @@
+-- The drops this account learned, shared through the toolkit (kit docs/sharing.md). Row shape: docs/data.md, "Sharing".
+local _, ns = ...
+local toolkit = ns.toolkit
+local wire = toolkit.wire
+
+local MAX_CREATURES, MAX_NEED = 20, 200
+local MATCHES = 2 -- separate loots before a match by count is sent
+local heard = 0 -- drops new to this account since the last line about them
+
+-- The creatures that gave the item, the most often seen first.
+local function Creatures(item)
+	local seen, list = ns.db.learned.items[item] or {}, {}
+	for creature in pairs(seen) do table.insert(list, creature) end
+	table.sort(list, function(a, b)
+		if seen[a] ~= seen[b] then return seen[a] > seen[b] end
+		return a < b
+	end)
+	for index = #list, MAX_CREATURES + 1, -1 do list[index] = nil end
+	return list
+end
+
+-- A hand-in names its item for certain. A match by count waits for a second loot, with no other item matched to its
+-- objective.
+local function Ready(quest, item)
+	local want = quest[item]
+	if not next(ns.db.learned.items[item] or {}) then return false end
+	if want.sure then return true end
+	if want.seen < MATCHES then return false end
+	for other, rival in pairs(quest) do
+		if other ~= item and rival.objective == want.objective then return false end
+	end
+	return true
+end
+
+ns.share = toolkit:NewShare(ns.module, {
+	protocol = 1,
+	kinds = { drop = true },
+	wire = function(want, context)
+		return { k = "drop", q = context.quest, i = context.item, n = want.need, s = want.sure, c = Creatures(context.item) }
+	end,
+	validate = function(row)
+		if not (wire.ID(row.q) and wire.ID(row.i)) then return false, "bad_id" end
+		if not wire.ID(row.n) or row.n > MAX_NEED then return false, "bad_count" end
+		if not wire.Optional(wire.Flag, row.s) then return false, "bad_flag" end
+		if type(row.c) ~= "table" or #row.c == 0 or #row.c > MAX_CREATURES then return false, "bad_creatures" end
+		local count = 0
+		for index, creature in pairs(row.c) do
+			count = count + 1
+			if not wire.ID(index) or index > #row.c or not wire.ID(creature) then return false, "bad_creatures" end
+		end
+		if count ~= #row.c then return false, "bad_creatures" end
+		return true
+	end,
+	merge = function(rows)
+		local changed = false
+		for _, row in ipairs(rows) do
+			local quest = ns.db.shared[row.q] or {}
+			local want = quest[row.i]
+			if not want then
+				want = { need = row.n, sure = row.s or nil, creatures = {} }
+				ns.db.shared[row.q], quest[row.i] = quest, want
+				changed = true
+				if not (ns.db.learned.quests[row.q] or {})[row.i] then heard = heard + 1 end
+			elseif row.s and not want.sure then
+				want.need, want.sure, changed = row.n, true, true
+			end
+			local held = 0
+			for _ in pairs(want.creatures) do held = held + 1 end
+			for _, creature in ipairs(row.c) do
+				if not want.creatures[creature] and held < MAX_CREATURES then
+					want.creatures[creature], held, changed = true, held + 1, true
+				end
+			end
+		end
+		return changed
+	end,
+	options = function() return ns.db end,
+	sending = function() return ns.db.enabled ~= false and toolkit:SharesFinds(ns.module) end,
+	receiving = function() return ns.db.enabled ~= false and toolkit.TakesFriends(ns.db) end,
+	changed = function()
+		if heard > 0 and ns.db.chatAlerts ~= false then toolkit:Say(ns.module, ns.voice.dropsHeard, heard) end
+		heard = 0
+		ns.RefreshMarks()
+	end,
+})
+
+function ns.InitFinds()
+	ns.share:Load(ns.db, function(add)
+		for questID, quest in pairs(ns.db.learned.quests) do
+			for item, want in pairs(quest) do
+				if Ready(quest, item) then add(want, { quest = questID, item = item }) else want.rev = nil end
+			end
+		end
+	end)
+end
+
+-- Sends what a quest's learned items now say. changed is the item that has news. One no longer sure enough is withdrawn.
+function ns.OfferQuest(questID, changed)
+	local quest = ns.db.learned.quests[questID] or {}
+	for item, want in pairs(quest) do
+		if not Ready(quest, item) then
+			if want.rev then ns.share:Forget(want) end
+		elseif item == changed or not want.rev then
+			ns.share:Mark(want, { quest = questID, item = item })
+		end
+	end
+end
+
+-- An item gained a creature, which every quest that wants it sends.
+function ns.OfferItem(item)
+	for questID, quest in pairs(ns.db.learned.quests) do
+		if quest[item] then ns.OfferQuest(questID, item) end
+	end
+end

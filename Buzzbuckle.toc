@@ -11,14 +11,19 @@
 
 Libs\LibStub\LibStub.lua
 Libs\AceLocale-3.0\AceLocale-3.0.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\AceComm-3.0\ChatThrottleLib.lua
+Libs\AceComm-3.0\AceComm-3.0.lua
 Libs\JigBoltgripToolkit\JigBoltgripToolkit.lua
 Libs\JigBoltgripToolkit\Work.lua
+Libs\JigBoltgripToolkit\Share.lua
 
 Locales\enUS.lua
 Core.lua
 Voice.lua
 Settings.lua
 Data\QuestDrops.lua
+Finds.lua
 Drops.lua
 Marks.lua
 Troubleshooting.lua

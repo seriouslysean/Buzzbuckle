@@ -32,7 +32,24 @@ A quest wants an item.
 
 Match neither the seed's `common` items nor quest-bound ones, which the client links to their mobs itself. Drop at login what a newer seed covers, except what a hand-in window named. Learn nothing while the addon is off.
 
+## Sharing
+
+Send what play taught to friends, guild and group, and take theirs in ("I could talk to friends, yell outside, compare notes but from my characters perspective", 2026-12-13). The kit carries it (kit `docs/sharing.md`). `Finds.lua` holds the rows.
+
+- Send one row for each quest and item: `k` "drop", `q` quest ID, `i` item ID, `n` how many, `s` when a hand-in named it, `c` up to 20 creature IDs, the most seen first.
+- Send a hand-in's item at once. Send a match by count after two loots, with no other item matched to its objective. Approved 2026-12-12 ("Certain now, guesses twice").
+- Send nothing for an item with no creature learned.
+- Withdraw a row that is no longer sure enough. A player who took it keeps it.
+- Send IDs and counts only. No names, places or times.
+- Keep what others send in `BuzzbuckleDB.shared[quest ID][item ID]`: `need`, `sure`, `creatures`. Never send it on. Never move it into learned.
+- Use it only at Track Drops From, Friends.
+- Use an item of it only while a quest's objective asks for exactly that many and neither the seed nor the player's finds name one. A hand-in's item beats a guess.
+- Add its creatures to an item the player already knows.
+- Drop at login what a newer seed covers.
+
 ## Known gaps
+
+- A wrong creature on a right item, sent by another player, stays marked until the quest is done. Reach: a friend, guild or group member with a modified copy. Never seen. Fix on: a report.
 
 - A new quest whose objective has words of its own, not its item's name, is found only by its first drop. Reach: not seen yet. The log's `item text` lines show it.
 - Two items of one name in a language both fit a new quest. Reach: none known among the items with known drops, beyond variants of one boss's head.
