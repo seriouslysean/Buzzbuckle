@@ -111,6 +111,19 @@ describe("a shared drop", function()
 		assert(ns.DropNeeded("target"), "the creature is needed")
 	end)
 
+	-- Contract: friends' finds are kept at Self Found and show once the player picks Friends.
+	it("is kept but not shown at Self Found", function()
+		local ns = Load()
+		ns.db.sourceLevel = ns.toolkit.SOURCE_LEVEL.SELF
+		assert(ns.share.spec.receiving(), "it is taken in")
+		ns.share:Merge({ { k = "drop", q = QUEST, i = ITEM, n = NEED, c = { CREATURE } } })
+		ns.ReadDrops()
+		assert(not ns.DropNeeded("target"), "it is not shown")
+		ns.db.sourceLevel = ns.toolkit.SOURCE_LEVEL.FRIENDS
+		ns.ReadDrops()
+		assert(ns.DropNeeded("target"), "it shows at Friends")
+	end)
+
 	-- Regression: a quest under a collapsed header, known only from a friend, was never looked up.
 	it("marks its creature for a quest under a collapsed header", function()
 		local ns, world = Load()

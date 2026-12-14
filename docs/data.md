@@ -44,7 +44,7 @@ Send what play taught to friends, guild and group, and take theirs in ("I could 
 - Send IDs and counts only. No names, places or times.
 - Skip a field this build does not know and keep the row, so a later build can add one. `tests/share_spec.lua` guards it.
 - Keep what others send in `BuzzbuckleDB.shared[quest ID][item ID]`: `need`, `sure`, `creatures`. Never send it on. Never move it into learned.
-- Use it only at Track Drops From, Friends.
+- Take it in at every level, so a switch to Friends shows what came before. Show it only at Track Drops From, Friends ("you still get it, but we hide it", 2026-12-14).
 - Use an item of it only while an unfinished objective asks for exactly that many and neither the seed nor the player's finds name one still short. A hand-in's item beats a guess. Use none when more items fit than objectives are open.
 - Add its creatures to an item the player already knows.
 - Drop at login what a newer seed covers.
