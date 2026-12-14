@@ -294,9 +294,11 @@ local function Sweep()
 	SweepStep(sweep)
 end
 
--- No troubleshooting mark: the kit gives those no button, and the Deck has no keyboard. This file's block keeps it out of releases.
-table.insert(ns.commands, { action = "sweep", label = "All Quest Drops", button = "Read", run = Sweep,
-	description = "Ask the game about every quest and mob on the drop list" })
+-- No troubleshooting mark: the kit gives those no button, and the Deck has no keyboard. So testers are kept from it here.
+if not toolkit.IsTester(ns.module) then
+	table.insert(ns.commands, { action = "sweep", label = "All Quest Drops", button = "Read", run = Sweep,
+		description = "Ask the game about every quest and mob on the drop list" })
+end
 
 -- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives?
 local dropLines = {}

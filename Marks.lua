@@ -55,9 +55,7 @@ end)
 -- size is the side of the square whose area each icon's drawn part covers. The square icon hangs over the mark by its empty
 -- edges, never stretched, with its visual weight on the mark's middle.
 -- The gap and the raise are inside the mark. The plate's left icons collapse when hidden, and an offset from one goes with it.
--- The working build's preview (Preview.lua) sets ns.preview to a kind to show on every live plate.
 local function Paint(mark, kind, size, gap, raise)
-	kind = ns.preview or kind
 	if not ICONS[kind] then kind = "unsure" end
 	local left, _, width, tall, middle = unpack(ART[kind])
 	local scale = math.min(size / math.sqrt(width * tall), size * TALLEST / tall)
@@ -203,7 +201,6 @@ end
 -- place is the option for where the mark goes. One that is off costs no read.
 local function Wanted(unit, place)
 	if ns.db.enabled == false or ns.db[place] == false or not Markable(unit) then return false end
-	if ns.preview then return true, nil, ns.previewFriend end
 	local need, _, kind, friend = ns.Need(unit)
 	if not need then return false end
 	kind = Step(unit, kind)

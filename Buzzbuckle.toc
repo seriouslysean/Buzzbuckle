@@ -27,4 +27,3 @@ Finds.lua
 Drops.lua
 Marks.lua
 Troubleshooting.lua
-Preview.lua

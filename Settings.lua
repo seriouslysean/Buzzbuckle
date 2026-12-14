@@ -31,9 +31,6 @@ function ns.InitSettings()
 		} },
 		{ heading = L["Quest Drops"], place = "sources", rows = { level, shareFinds } },
 	}
-	--@debug@
-	table.insert(sections, ns.previewSection) -- Preview.lua
-	--@end-debug@
 	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
 	toolkit:FinishModule(module)
