@@ -13,8 +13,10 @@ local FIELD_CAP = 24
 -- What a report of a missing or wrong mark needs (toolkit docs/rules.md, "Tester build").
 ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
 function ns.module.state()
-	return "enabled", ns.db.enabled ~= false, "gamepad_ui", toolkit.IsGamepadUI()
+	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "portrait", ns.db.markPortrait ~= false,
+		"party", ns.db.markFriends ~= false, "source_level", ns.db.sourceLevel, "gamepad_ui", toolkit.IsGamepadUI()
 end
+ns.module.testerKeep = { ["target mark"] = true }
 ns.module.testerFacts = { place = true }
 
 function ns.Perf(name, started)

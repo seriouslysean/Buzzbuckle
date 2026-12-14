@@ -198,14 +198,16 @@ local function TaggedByOthers(unit)
 	return toolkit.Readable(denied) and denied
 end
 
--- place is the option for where the mark goes. One that is off costs no read.
+-- place is the option for where the mark goes. One that is off costs no read. The last two returns are for the log: why, and
+-- where the need was read.
 local function Wanted(unit, place)
-	if ns.db.enabled == false or ns.db[place] == false or not Markable(unit) then return false end
-	local need, _, kind, friend = ns.Need(unit)
-	if not need then return false end
+	if ns.db.enabled == false or ns.db[place] == false then return false, nil, nil, "off" end
+	if not Markable(unit) then return false end
+	local need, source, kind, friend = ns.Need(unit)
+	if not need then return false, nil, nil, "not_needed", source end
 	kind = Step(unit, kind)
-	if (kind == "kill" or kind == "loot") and TaggedByOthers(unit) then return false end
-	return true, kind, friend
+	if (kind == "kill" or kind == "loot") and TaggedByOthers(unit) then return false, kind, friend, "tagged", source end
+	return true, kind, friend, "needed", source
 end
 
 local function PlaceOnPlate(mark, plate)
@@ -273,21 +275,22 @@ local function MakePortraitMark()
 	PlacePortrait()
 end
 
+local lastTarget -- the target's last answer in the log, since every quest event reads it again
 function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	local want, kind, friend = Wanted("target", "markPortrait")
+	local want, kind, friend, why, source = Wanted("target", "markPortrait")
 	Paint(portraitMark, kind, PORTRAIT_SIZE)
 	portraitMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 	portraitMark:SetShown(TargetFrame:IsShown() and want)
-	-- question portrait mark: when the target is needed, is the mark shown, and above the target frame?
-	if want then
-		toolkit:Trace(ns.module, "portrait mark", "shown", portraitMark:IsVisible(), "frame_shown", TargetFrame:IsShown(),
-			"strata", portraitMark:GetFrameStrata(), "frame_strata", TargetFrame:GetFrameStrata(), "frame_level", TargetFrame:GetFrameLevel(),
-			"frame_raised", TargetFrame:GetRaisedFrameLevel(),
-			"left", portraitMark:GetLeft(), "top", portraitMark:GetTop(), "scale", (portraitMark:GetScale()))
+	local _, id = toolkit.GUID(UnitGUID("target"))
+	local answer = why and id and table.concat({ id, why, source or "-", kind or "-", tostring(friend == true) }, " ")
+	if answer and answer ~= lastTarget then
+		-- question target mark: why does a targeted mob have a mark, or none?
+		toolkit:Trace(ns.module, "target mark", "creature", id, "why", why, "source", source, "kind", kind, "friend", friend == true)
 	end
+	lastTarget = answer
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
