@@ -10,6 +10,7 @@ Regenerate `Data/QuestDrops.lua` with `tools/quest_drops.py`; never edit it by h
 ## Which rows the game covers
 
 The client names a mob for a quest item in two cases. They explain all 57 named pairs checked, and why quest 555's turtles are silent (build 71346, 2026-12-14).
+They also gave the right answer for quest 4161 before it was taken. The client named none of its 18 listed mobs, and stayed silent on a Webwood Lurker in play (build 71427, 2026-12-14).
 
 - The mob's own record lists the item.
 - The quest's objective for the item lists extra entries. Quest 384 has four, one for each kind of crag boar. What the entries name is not known.
