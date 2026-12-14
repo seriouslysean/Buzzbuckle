@@ -212,6 +212,65 @@ local function AskNamed(unit)
 	if gameNamed[creature] then QueueAsk(creature, "game_named") end
 end
 
+-- question sweep: which listed quests and mobs does this client still have? Each is asked for once by ID, with no need to have the
+-- quest or be near the mob. The client saves the answers in its own cache when the game closes, and that says which
+-- mobs it names itself (docs/dev.md).
+local SWEEP_SECONDS, SWEEP_TRIES = 0.1, 2
+local sweep
+local function SweepLine(when)
+	local failed = {}
+	for _, ask in ipairs(sweep.asks) do
+		if not sweep.answers[ask.kind .. ask.id] then table.insert(failed, ask.kind .. ":" .. ask.id) end
+	end
+	toolkit:Trace(ns.module, "sweep", "when", when, "asks", #sweep.asks, "silent", #failed, "first", (table.concat(failed, ",", 1, math.min(#failed, 40))))
+	toolkit:Debug(("sweep %s: %d of %d answered"):format(when, #sweep.asks - #failed, #sweep.asks))
+end
+
+local function SweepStep(run)
+	if sweep ~= run then return end
+	run.at = run.at + 1
+	local ask = run.asks[run.at]
+	if not ask then
+		run.try, run.at = run.try + 1, 0
+		-- The last answers are still on their way.
+		if run.try > SWEEP_TRIES then return C_Timer.After(ASK_AGAIN_SECONDS, function()
+			if sweep == run then SweepLine("done") end
+		end) end
+		return C_Timer.After(ASK_AGAIN_SECONDS, function() SweepStep(run) end)
+	end
+	local key = ask.kind .. ask.id
+	if run.answers[key] then return SweepStep(run) end
+	if ask.kind == "quest" then
+		C_QuestLog.RequestLoadQuestByID(ask.id)
+	else
+		local data = C_TooltipInfo.GetHyperlink(("unit:Creature-0-0-0-0-%d-0000000000"):format(ask.id))
+		local line = data and toolkit.Readable(data.lines) and data.lines[1]
+		run.answers[key] = line and toolkit.Readable(line.leftText) and line.leftText ~= "" or nil
+	end
+	C_Timer.After(SWEEP_SECONDS, function() SweepStep(run) end)
+end
+
+function ns.Sweep(on)
+	if not on then
+		if sweep then SweepLine("stopped") end
+		sweep = nil
+		return
+	end
+	local asks, seen = {}, {}
+	for id in ns.QUEST_DROPS.quests:gmatch("\n(%d+)=") do table.insert(asks, { kind = "quest", id = tonumber(id) }) end
+	for item in ns.QUEST_DROPS.items:gmatch("\n(%d+)=") do
+		for creature in pairs(ns.SeedCreatures(tonumber(item))) do
+			if not seen[creature] then
+				seen[creature] = true
+				table.insert(asks, { kind = "mob", id = creature })
+			end
+		end
+	end
+	sweep = { asks = asks, answers = {}, at = 0, try = 1 }
+	toolkit:Debug(("sweep started: %d to ask, about %d minutes"):format(#asks, math.ceil(#asks * SWEEP_SECONDS / 60) + 1))
+	SweepStep(sweep)
+end
+
 -- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives? They are looked up by
 -- name since the kit's list of client calls is from before them.
 local dropLines = {}
@@ -401,6 +460,7 @@ function handlers.UNIT_QUEST_LOG_CHANGED(unit)
 	nextFrame()
 end
 function handlers.QUEST_DATA_LOAD_RESULT(questID, success)
+	if sweep and success then sweep.answers["quest" .. questID] = true end
 	if asked[questID] then FriendQuest(questID, success and "loaded" or "failed") end
 end
 function handlers.ADDON_RESTRICTION_STATE_CHANGED(...)
