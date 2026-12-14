@@ -215,8 +215,10 @@ end
 -- question sweep: which listed quests and mobs does this client still have? Each is asked for once by ID, with no need to have the
 -- quest or be near the mob. The client saves the answers in its own cache when the game closes, and that says which
 -- mobs it names itself (docs/dev.md).
-local SWEEP_SECONDS, SWEEP_TRIES = 0.1, 2
+-- How the server takes this many asks is not known, so the first press asks a few, and the next the rest once most answered.
+local SWEEP_SECONDS, SWEEP_TRIES, SWEEP_FIRST, SWEEP_ENOUGH = 0.2, 2, 60, 0.9
 local sweep
+local sweepTested = false
 local function SweepLine(when)
 	local failed = {}
 	for _, ask in ipairs(sweep.asks) do
@@ -224,6 +226,15 @@ local function SweepLine(when)
 	end
 	toolkit:Trace(ns.module, "sweep", "when", when, "asks", #sweep.asks, "silent", #failed, "first", (table.concat(failed, ",", 1, math.min(#failed, 40))))
 	toolkit:Debug(("sweep %s: %d of %d answered"):format(when, #sweep.asks - #failed, #sweep.asks))
+	return (#sweep.asks - #failed) / #sweep.asks
+end
+
+local function SweepDone(run)
+	if sweep ~= run then return end
+	local answered = SweepLine(run.small and "test done" or "done")
+	if not run.small then return toolkit:Debug("close the game now to save the answers") end
+	sweepTested = answered >= SWEEP_ENOUGH
+	toolkit:Debug(sweepTested and "press Read again for the rest" or "too few answered, so stop here and report it")
 end
 
 local function SweepStep(run)
@@ -234,7 +245,8 @@ local function SweepStep(run)
 		run.try, run.at = run.try + 1, 0
 		-- The last answers are still on their way.
 		if run.try > SWEEP_TRIES then return C_Timer.After(ASK_AGAIN_SECONDS, function()
-			if sweep == run then SweepLine("done") end
+			run.ended = true
+			SweepDone(run)
 		end) end
 		return C_Timer.After(ASK_AGAIN_SECONDS, function() SweepStep(run) end)
 	end
@@ -252,7 +264,7 @@ end
 
 -- A second press while it runs says how far it is.
 local function Sweep()
-	if sweep and sweep.try <= SWEEP_TRIES then return SweepLine("running") end
+	if sweep and not sweep.ended then return SweepLine("running") end
 	local asks, seen = {}, {}
 	for id in ns.QUEST_DROPS.quests:gmatch("\n(%d+)=") do table.insert(asks, { kind = "quest", id = tonumber(id) }) end
 	for item in ns.QUEST_DROPS.items:gmatch("\n(%d+)=") do
@@ -263,8 +275,15 @@ local function Sweep()
 			end
 		end
 	end
-	sweep = { asks = asks, answers = {}, at = 0, try = 1 }
-	toolkit:Debug(("sweep started: %d to ask, about %d minutes"):format(#asks, math.ceil(#asks * SWEEP_SECONDS / 60) + 1))
+	local small = not sweepTested and #asks > SWEEP_FIRST
+	if small then
+		-- Spread over the whole list, so both quests and mobs are in it.
+		local few, every = {}, #asks / SWEEP_FIRST
+		for index = 1, SWEEP_FIRST do few[index] = asks[math.ceil(index * every)] end
+		asks = few
+	end
+	sweep = { asks = asks, small = small, answers = {}, at = 0, try = 1 }
+	toolkit:Debug(("sweep started: %d to ask, about %d minutes"):format(#asks, math.ceil((#asks * SWEEP_SECONDS + ASK_AGAIN_SECONDS * 2) / 60)))
 	SweepStep(sweep)
 end
 
