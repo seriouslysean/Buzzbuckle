@@ -232,7 +232,7 @@ end
 local function SweepDone(run)
 	if sweep ~= run then return end
 	local answered = SweepLine(run.small and "test done" or "done")
-	if not run.small then return toolkit:Debug("close the game now to save the answers") end
+	if not run.small then return toolkit:Debug("SWEEP FINISHED. Close the game now to save the answers.") end
 	sweepTested = answered >= SWEEP_ENOUGH
 	toolkit:Debug(sweepTested and "press Read again for the rest" or "too few answered, so stop here and report it")
 end
@@ -241,8 +241,15 @@ local function SweepStep(run)
 	if sweep ~= run then return end
 	run.at = run.at + 1
 	local ask = run.asks[run.at]
+	local quarter = math.floor(run.at * 4 / #run.asks)
+	if run.try == 1 and not run.small and quarter > run.quarter and quarter < 4 then
+		run.quarter = quarter
+		toolkit:Debug(("sweep %d%% through, about %d minutes left"):format(quarter * 25,
+			math.ceil(((#run.asks - run.at) * SWEEP_SECONDS + ASK_AGAIN_SECONDS * 2) / 60)))
+	end
 	if not ask then
 		run.try, run.at = run.try + 1, 0
+		if run.try == SWEEP_TRIES and not run.small then toolkit:Debug("sweep asked them all, now asking again for the ones with no answer") end
 		-- The last answers are still on their way.
 		if run.try > SWEEP_TRIES then return C_Timer.After(ASK_AGAIN_SECONDS, function()
 			run.ended = true
@@ -282,7 +289,7 @@ local function Sweep()
 		for index = 1, SWEEP_FIRST do few[index] = asks[math.ceil(index * every)] end
 		asks = few
 	end
-	sweep = { asks = asks, small = small, answers = {}, at = 0, try = 1 }
+	sweep = { asks = asks, small = small, answers = {}, at = 0, try = 1, quarter = 0 }
 	toolkit:Debug(("sweep started: %d to ask, about %d minutes"):format(#asks, math.ceil((#asks * SWEEP_SECONDS + ASK_AGAIN_SECONDS * 2) / 60)))
 	SweepStep(sweep)
 end
