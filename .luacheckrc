@@ -10,5 +10,5 @@ read_globals = {
 	"C_TooltipInfo", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
 	"UnitIsTapDenied", "UnitCanAttack", "UnitClassification", "C_Container", "C_QuestItemUse", "ItemLocation", "NUM_BAG_SLOTS", "InCombatLockdown", "debugprofilestop", "GetTime", "Item", "OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION", "UIParent",
 }
-files["tests"] = { std = "+busted" }
+files["tests"] = { std = "+busted", ignore = { "111", "112", "113", "121", "122", "142", "143", "211" } }
 -- undocumented: GetLootSourceInfo, the creature a looted item came from is read from it in play (Drops.lua)

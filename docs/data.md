@@ -41,6 +41,7 @@ Send what play taught to friends, guild and group, and take theirs in ("I could 
 - Send nothing for an item with no creature learned.
 - Withdraw a row that is no longer sure enough. A player who took it keeps it.
 - Send IDs and counts only. No names, places or times.
+- Skip a field this build does not know and keep the row, so a later build can add one. `tests/share_spec.lua` guards it.
 - Keep what others send in `BuzzbuckleDB.shared[quest ID][item ID]`: `need`, `sure`, `creatures`. Never send it on. Never move it into learned.
 - Use it only at Track Drops From, Friends.
 - Use an item of it only while a quest's objective asks for exactly that many and neither the seed nor the player's finds name one. A hand-in's item beats a guess.
@@ -49,6 +50,7 @@ Send what play taught to friends, guild and group, and take theirs in ("I could 
 
 ## Known gaps
 
+- An item keeps the first 20 creatures others sent. Wrong ones can fill it, and later right ones are left out. The player's own finds have no such limit. Reach: a friend, guild or group member with a modified copy. Never seen. Fix on: a report.
 - A wrong creature on a right item, sent by another player, stays marked until the quest is done. Reach: a friend, guild or group member with a modified copy. Never seen. Fix on: a report.
 
 - A new quest whose objective has words of its own, not its item's name, is found only by its first drop. Reach: not seen yet. The log's `item text` lines show it.
