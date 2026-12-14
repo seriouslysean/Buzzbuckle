@@ -7,7 +7,7 @@
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/seriouslysean/Buzzbuckle
 ## SavedVariables: BuzzbuckleDB
-## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## IconTexture: Interface\AddOns\Buzzbuckle\Art\Icon
 
 Libs\LibStub\LibStub.lua
 Libs\AceLocale-3.0\AceLocale-3.0.lua
