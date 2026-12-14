@@ -87,12 +87,21 @@ local function GameQuests(data)
 	return quests, hidden
 end
 
+-- Quest ID to its place in the log. The log leaves out a quest under a folded header, so the listed ones are asked for by ID.
+-- Kept until a quest event, since every plate reads it.
+local questIDs
 local function QuestIDs()
+	if questIDs then return questIDs end
 	local quests = {}
+	for id in ns.QUEST_DROPS.quests:gmatch("\n(%d+)=") do
+		local questID = tonumber(id)
+		if C_QuestLog.IsOnQuest(questID) then quests[questID] = C_QuestLog.GetLogIndexForQuestID(questID) or 0 end
+	end
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader and info.questID then quests[info.questID] = index end
 	end
+	questIDs = quests
 	return quests
 end
 
@@ -209,7 +218,7 @@ local dropLines = {}
 local function QuestDropLines(why)
 	local count, read = _G["GetNumQuestItemDrops"], _G["GetQuestLogItemDrop"]
 	for questID, index in pairs(QuestIDs()) do
-		local number, texts = count and count(index), {}
+		local number, texts = count and index > 0 and count(index) or nil, {}
 		for drop = 1, read and number or 0 do
 			local text, kind, finished = read(drop, index)
 			table.insert(texts, toolkit.Describe(kind) .. ":" .. toolkit.Describe(finished) .. ":" .. toolkit.Describe(text))
@@ -328,6 +337,7 @@ local nextFrame = toolkit:Coalesce(ns.module, function() Shown("next frame") end
 local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
+	questIDs = nil
 	Objectives("world")
 	QuestDropLines("world")
 	lookAgain()
@@ -369,6 +379,7 @@ end
 
 -- question quest changed: which quest events fire for kill credit, loot, abandon and turn-in, and in what order?
 local function QuestChanged(event, ...)
+	questIDs = nil
 	toolkit:Trace(ns.module, "quest changed", "event", event, "id", (toolkit.Describe((...))))
 end
 
