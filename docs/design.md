@@ -30,7 +30,7 @@
 - Offer Friends and Self Found under "Track Drops From", Friends by default, and "Share My Finds" beside it, as Recipe Vacuum does. Approved 2026-12-13.
 - Say one line in chat for each batch of drops others sent that are new here, behind "Show Chat Alerts". Approved 2026-12-13.
 - Never post quest progress in chat ("I hate that", 2026-12-13).
-- Ship the drop list on for everyone, at Self Found too, an exception to kit decision 0021. The quest's text tells the player where to look, and the client gives an addon nothing to infer it from ("the drop list is a necessary evil", 2026-12-13).
+- Ship the drop list on for everyone, at Self Found too, the third exception kit decision 0021 names. It is for the mobs the client's tooltip does not name ("the drop list is a necessary evil", 2026-12-13).
 - Give no switch per kind of mark. Decided 2026-12-12 ("No, keep it small").
 
 ## How it reads a need
