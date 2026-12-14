@@ -250,12 +250,9 @@ local function SweepStep(run)
 	C_Timer.After(SWEEP_SECONDS, function() SweepStep(run) end)
 end
 
-function ns.Sweep(on)
-	if not on then
-		if sweep then SweepLine("stopped") end
-		sweep = nil
-		return
-	end
+-- A second press while it runs says how far it is.
+local function Sweep()
+	if sweep and sweep.try <= SWEEP_TRIES then return SweepLine("running") end
 	local asks, seen = {}, {}
 	for id in ns.QUEST_DROPS.quests:gmatch("\n(%d+)=") do table.insert(asks, { kind = "quest", id = tonumber(id) }) end
 	for item in ns.QUEST_DROPS.items:gmatch("\n(%d+)=") do
@@ -270,6 +267,10 @@ function ns.Sweep(on)
 	toolkit:Debug(("sweep started: %d to ask, about %d minutes"):format(#asks, math.ceil(#asks * SWEEP_SECONDS / 60) + 1))
 	SweepStep(sweep)
 end
+
+-- No troubleshooting mark: the kit gives those no button, and the Deck has no keyboard. This file's block keeps it out of releases.
+table.insert(ns.commands, { action = "sweep", label = "All Quest Drops", button = "Read", run = Sweep,
+	description = "Ask the game about every quest and mob on the drop list" })
 
 -- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives? They are looked up by
 -- name since the kit's list of client calls is from before them.

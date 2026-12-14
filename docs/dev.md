@@ -16,6 +16,6 @@ The client names a mob for a quest item in two cases. They explain all 57 named 
 
 Read both from the client's cache, with no need to have the quest.
 
-1. Turn on Read All Quest Drops in a working build. Wait for the chat line that says done.
+1. Press Read beside All Quest Drops in a working build's options. Wait for the chat line that says done.
 2. Close the game. It saves the cache as it closes.
 3. Read `Cache/WDB/enUS/questcache.wdb` and `creaturecache.wdb` in the game's `_forever_` folder.
