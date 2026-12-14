@@ -1,7 +1,7 @@
 local _, ns = ...
 local toolkit = ns.toolkit
 
--- The client names no quest on a mob that drops an ordinary item, such as meat. A small seed (Data/QuestDrops.lua) knows
+-- The client names no quest on some mobs that drop an ordinary item, such as turtle meat. A small seed (Data/QuestDrops.lua) knows
 -- some of those, and play teaches the rest (docs/data.md).
 
 local seed = ns.QUEST_DROPS
@@ -147,7 +147,7 @@ local function Ask(questID, index, objective)
 end
 
 -- Creature ID to true, for what the seed says drops an item.
-local function SeedCreatures(item)
+function ns.SeedCreatures(item)
 	local creatures = seedCreatures[item]
 	if not creatures then
 		creatures = {}
@@ -156,6 +156,8 @@ local function SeedCreatures(item)
 	end
 	return creatures
 end
+
+local SeedCreatures = ns.SeedCreatures
 
 -- The client links a quest-bound item to its mobs itself, and cloth drops everywhere, so neither is saved.
 -- An item the client has not loaded yet has no binding to read, so it waits for the next read.

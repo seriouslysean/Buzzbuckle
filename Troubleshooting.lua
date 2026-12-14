@@ -68,6 +68,213 @@ local function QuestLines(unit, why)
 	end
 end
 
+-- What the client's tooltip says of each quest on a unit: quest ID to true while an objective there is open. hidden is
+-- true when a field of it can't be read.
+local function GameQuests(data)
+	local quests, hidden, questID = {}, false, nil
+	for _, line in ipairs(data.lines) do
+		if not toolkit.Readable(line.type) then
+			hidden = true
+		elseif line.type == LINE.QuestTitle then
+			questID = toolkit.Readable(line.id) and line.id or nil
+			hidden = hidden or not questID
+			if questID then quests[questID] = quests[questID] or false end
+		elseif line.type == LINE.QuestObjective and questID then
+			if not toolkit.Readable(line.completed) then hidden = true
+			elseif not line.completed then quests[questID] = true end
+		end
+	end
+	return quests, hidden
+end
+
+local function QuestIDs()
+	local quests = {}
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local info = C_QuestLog.GetInfo(index)
+		if info and not info.isHeader and info.questID then quests[info.questID] = index end
+	end
+	return quests
+end
+
+-- Every item a quest is known to want, with the creatures that drop it and which of the three places said so.
+local function Listed(questID)
+	local rows = {}
+	local function Add(from, item, creatures)
+		for creature in pairs(creatures) do table.insert(rows, { from = from, item = item, creature = creature }) end
+	end
+	for item in pairs(ns.SeedWants(questID)) do Add("shipped", item, ns.SeedCreatures(item)) end
+	for item in pairs(ns.db.learned.quests[questID] or {}) do Add("learned", item, ns.db.learned.items[item] or {}) end
+	for item, want in pairs(ns.db.shared[questID] or {}) do Add("friends", item, want.creatures or {}) end
+	return rows
+end
+
+-- question list check: for each mob a list names for an active quest, does the client's own tooltip name that quest too, so the
+-- list row is not needed? One line each time an answer changes.
+local listAnswers = {}
+local gameNamed = {} -- creature ID to true, once the client's tooltip named a quest on it
+local function ListCheck(unit)
+	local _, creature = toolkit.GUID(UnitGUID(unit))
+	local data = creature and C_TooltipInfo.GetUnit(unit)
+	if not data or not toolkit.Readable(data.lines) then return end
+	local quests, hidden = GameQuests(data)
+	if next(quests) then gameNamed[creature] = true end
+	for questID in pairs(QuestIDs()) do
+		for _, row in ipairs(Listed(questID)) do
+			if row.creature == creature then
+				local game = hidden and "hidden" or quests[questID] == nil and "silent" or quests[questID] and "open" or "done"
+				local key = questID .. ":" .. row.item .. ":" .. creature .. ":" .. row.from
+				if listAnswers[key] ~= game then
+					listAnswers[key] = game
+					toolkit:Trace(ns.module, "list check", "quest", questID, "item", row.item, "creature", creature, "from", row.from,
+						"game", game, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
+						"in_area", toolkit.Describe(C_Minimap.IsInsideQuestBlob(questID)), "bags", C_Item.GetItemCount(row.item),
+						"dead", (toolkit.Describe(UnitIsDead(unit))))
+				end
+			end
+		end
+	end
+end
+
+-- question ask ahead: does the client's tooltip for a mob that is not here, asked by creature ID, name the quests it is for? A
+-- mob whose own tooltip named one is asked the same way, so a no means something. Two GUIDs are tried, one made up and one
+-- with the server's numbers from a mob seen.
+local ASK_SECONDS, ASK_AGAIN_SECONDS = 0.1, 5
+local askQueue, askedAhead, askAt = {}, {}, 0
+local template
+local function AskAhead(ask)
+	for _, form in ipairs({ "made_up", "seen" }) do
+		local guid = form == "made_up" and ("Creature-0-0-0-0-%d-0000000000"):format(ask.creature)
+			or template and template:gsub("^(%a+%-%d+%-%d+%-%d+%-%d+%-)%d+", "%1" .. ask.creature, 1)
+		local data = guid and C_TooltipInfo.GetHyperlink("unit:" .. guid)
+		local lines = data and toolkit.Readable(data.lines) and data.lines
+		local titles = {}
+		if lines then
+			for questID, open in pairs((GameQuests(data))) do table.insert(titles, questID .. ":" .. (open and "open" or "done")) end
+		end
+		toolkit:Trace(ns.module, "ask ahead", "quest", ask.quest, "item", ask.item, "creature", ask.creature, "why", ask.why,
+			"form", form, "try", ask.try, "lines", lines and #lines or "none",
+			"name", lines and lines[1] and toolkit.Describe(lines[1].leftText) or "-",
+			"quests", #titles > 0 and table.concat(titles, ",") or "-")
+	end
+end
+
+local function AskNext()
+	askAt = askAt + 1
+	local ask = askQueue[askAt]
+	if not ask then
+		askQueue, askAt = {}, 0
+		return
+	end
+	local started = debugprofilestop()
+	AskAhead(ask)
+	ns.Perf("log ask ahead", started)
+	C_Timer.After(ASK_SECONDS, AskNext)
+end
+
+local function QueueAsk(creature, why, questID, item)
+	local key = creature .. ":" .. why .. ":" .. (questID or 0)
+	if askedAhead[key] then return end
+	askedAhead[key] = true
+	for try = 1, 2 do
+		-- The client may have to ask the server for a mob it has not met, so a first no is asked again.
+		C_Timer.After(try == 1 and 0 or ASK_AGAIN_SECONDS, function()
+			table.insert(askQueue, { creature = creature, why = why, quest = questID, item = item, try = try })
+			if #askQueue == 1 then AskNext() end
+		end)
+	end
+end
+
+local function AskListed()
+	for questID in pairs(QuestIDs()) do
+		for _, row in ipairs(Listed(questID)) do QueueAsk(row.creature, row.from, questID, row.item) end
+	end
+end
+
+local function AskNamed(unit)
+	local guid = UnitGUID(unit)
+	local kind, creature = toolkit.GUID(guid)
+	if not creature or kind ~= "Creature" then return end
+	-- The asks before the first mob was seen had only the made-up form.
+	if not template then
+		wipe(askedAhead)
+		C_Timer.After(0, AskListed)
+	end
+	template = guid
+	if gameNamed[creature] then QueueAsk(creature, "game_named") end
+end
+
+-- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives? They are looked up by
+-- name since the kit's list of client calls is from before them.
+local dropLines = {}
+local function QuestDropLines(why)
+	local count, read = _G["GetNumQuestItemDrops"], _G["GetQuestLogItemDrop"]
+	for questID, index in pairs(QuestIDs()) do
+		local number, texts = count and count(index), {}
+		for drop = 1, read and number or 0 do
+			local text, kind, finished = read(drop, index)
+			table.insert(texts, toolkit.Describe(kind) .. ":" .. toolkit.Describe(finished) .. ":" .. toolkit.Describe(text))
+		end
+		local line = toolkit.Describe(number) .. table.concat(texts, "|")
+		if dropLines[questID] ~= line then
+			dropLines[questID] = line
+			toolkit:Trace(ns.module, "quest drops", "why", why, "quest", questID, "exists", count ~= nil, "count", toolkit.Describe(number),
+				"texts", (table.concat(texts, "|")))
+		end
+	end
+end
+
+-- question loot quest: does the loot window say which quest an ordinary item is for, so its item needs no list?
+local lootSeen = {}
+local function LootQuest()
+	for slot = 1, GetNumLootItems() do
+		local link = GetLootSlotLink(slot)
+		local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
+		local guid = GetLootSourceInfo(slot)
+		local key = item and toolkit.Readable(guid) and guid .. ":" .. item
+		if key and not lootSeen[key] then
+			lootSeen[key] = true
+			local isQuestItem, questID, isActive = select(7, GetLootSlotInfo(slot))
+			local _, creature = toolkit.GUID(guid)
+			toolkit:Trace(ns.module, "loot quest", "item", item, "creature", creature, "game_named", creature and gameNamed[creature] == true,
+				"quest_item", toolkit.Describe(isQuestItem), "quest", toolkit.Describe(questID), "active", toolkit.Describe(isActive),
+				"bind", (toolkit.Describe(select(14, C_Item.GetItemInfo(item)))))
+		end
+	end
+end
+
+-- question bag quest: does an item in the bags name its quest, by the bag's own answer or its tooltip's quest lines? One line for
+-- each answer that changes.
+local bagAnswers = {}
+local function BagQuests()
+	for bag = 0, NUM_BAG_SLOTS do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) do
+			local item = C_Container.GetContainerItemID(bag, slot)
+			local info = item and C_Container.GetContainerItemQuestInfo(bag, slot)
+			if info then
+				local data, lines = C_TooltipInfo.GetBagItem(bag, slot), {}
+				for _, line in ipairs(data and toolkit.Readable(data.lines) and data.lines or {}) do
+					local kind = toolkit.Readable(line.type) and QUEST_LINES[line.type]
+					if kind then table.insert(lines, kind .. ":" .. toolkit.Describe(line.id)) end
+				end
+				local answer = toolkit.Describe(info.isQuestItem) .. toolkit.Describe(info.questID) .. table.concat(lines, ",")
+				if bagAnswers[item] ~= answer then
+					bagAnswers[item] = answer
+					toolkit:Trace(ns.module, "bag quest", "item", item, "quest_item", toolkit.Describe(info.isQuestItem),
+						"quest", toolkit.Describe(info.questID), "active", toolkit.Describe(info.isActive),
+						"lines", #lines > 0 and table.concat(lines, ",") or "-")
+				end
+			end
+		end
+	end
+end
+
+-- One pass after each quest change, not one for each event of it.
+local lookAgain = toolkit:Coalesce(ns.module, function()
+	QuestDropLines("change")
+	BagQuests()
+	AskListed()
+end, nil, "quest sources log")
+
 -- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
 local function UnitRead(unit, why)
 	local started = debugprofilestop()
@@ -81,6 +288,8 @@ local function UnitRead(unit, why)
 		"unit_frame", toolkit.Describe(plate and plate.UnitFrame ~= nil), "plate_scale", toolkit.Describe(plate and plate:GetEffectiveScale()),
 		"ms", ms)
 	QuestLines(unit, why)
+	ListCheck(unit)
+	AskNamed(unit)
 end
 
 -- question objective: what kind does each objective of each quest in the log report (monster, item, object, event)?
@@ -120,7 +329,12 @@ local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
 	Objectives("world")
+	QuestDropLines("world")
+	lookAgain()
 end
+
+handlers.LOOT_READY = LootQuest
+handlers.LOOT_OPENED = LootQuest
 
 function handlers.NAME_PLATE_UNIT_ADDED(unit)
 	if toolkit.Readable(UnitIsPlayer(unit)) and UnitIsPlayer(unit) then return end
@@ -161,10 +375,14 @@ end
 function handlers.QUEST_ACCEPTED(questID)
 	QuestChanged("accepted", questID)
 	Objectives("accepted")
+	lookAgain()
 end
 function handlers.QUEST_REMOVED(questID) QuestChanged("removed", questID) end
 function handlers.QUEST_TURNED_IN(questID) QuestChanged("turned in", questID) end
-function handlers.QUEST_WATCH_UPDATE(questID) QuestChanged("watch", questID) end
+function handlers.QUEST_WATCH_UPDATE(questID)
+	QuestChanged("watch", questID)
+	lookAgain()
+end
 function handlers.UNIT_QUEST_LOG_CHANGED(unit)
 	QuestChanged("unit log", unit)
 	if unit ~= "player" and not unit:find("^party%d") then return end

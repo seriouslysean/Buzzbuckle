@@ -45,7 +45,8 @@
 - Keep only the objectives that need the same count as the tooltip line (`numRequired`).
 - Call the kind unsure when those objectives differ in kind.
 - Map `monster` to kill, `item` to loot, and `object` and `event` to use.
-- Add mobs that drop an ordinary item the quest still lacks, by creature ID from `Data/QuestDrops.lua`. The client gives their tooltip no quest line (quest 555, creature 2408, build 71346).
+- Add mobs that drop an ordinary item the quest still lacks, by creature ID from `Data/QuestDrops.lua`. The client's tooltip names some of them itself (quest 384, creature 1125) and not others (quest 555, creature 2408, 169 reads, build 71346). What decides it is not known.
+- Ship only the rows the client leaves out. The list still holds more than those. The working log's `list check` and `ask ahead` lines show which can go ("I want to only ship the absolute minimal data we need and nothing more", 2026-12-14).
 - Learn the rest from the player's own loot, the new quests above all ([data.md](data.md)). Approved 2026-12-11 ("learning while you play").
 - Leave out items that drop almost everywhere, such as cloth.
 - Show loot when a mob is needed for both a kill and a drop: it must die to be looted. Approved 2026-12-11 ("Bag only").

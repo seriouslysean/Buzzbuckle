@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate Data/QuestDrops.lua: the creatures that drop each ordinary item a quest asks for.
 
-The client's unit tooltip names a quest on a mob that drops a quest-bound item, but not on one that drops an
-ordinary item (docs/design.md). This fills that gap only.
+The client's unit tooltip names a quest on a mob that drops a quest-bound item, but not on every one that drops an
+ordinary item (docs/design.md). This covers every ordinary one, those the client names too.
 
 Input (downloaded by hand, never committed): cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 
