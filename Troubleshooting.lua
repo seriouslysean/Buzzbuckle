@@ -298,11 +298,10 @@ end
 table.insert(ns.commands, { action = "sweep", label = "All Quest Drops", button = "Read", run = Sweep,
 	description = "Ask the game about every quest and mob on the drop list" })
 
--- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives? They are looked up by
--- name since the kit's list of client calls is from before them.
+-- question quest drops: what do the map's own item drop lines hold for each quest, beside its objectives?
 local dropLines = {}
 local function QuestDropLines(why)
-	local count, read = _G["GetNumQuestItemDrops"], _G["GetQuestLogItemDrop"]
+	local count, read = GetNumQuestItemDrops, GetQuestLogItemDrop
 	for questID, index in pairs(QuestIDs()) do
 		local number, texts = count and index > 0 and count(index) or nil, {}
 		for drop = 1, read and number or 0 do
