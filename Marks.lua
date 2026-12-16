@@ -163,9 +163,28 @@ local function TooltipNeed(unit)
 	return need, "tooltip", needed
 end
 
+-- A plate keeps its last readable answer while it holds the same unit, since a restriction hides the unit's GUID too. The
+-- game's yes or no still says whether the need stands. The target with no plate keeps its own until it changes.
+local kept = {}
+local function Key(unit)
+	local plate = C_NamePlate.GetNamePlateForUnit(unit)
+	return toolkit.Readable(plate) and plate or unit
+end
+
 function ns.Need(unit)
-	if ns.DropNeeded(unit) then return true, "drops", "loot" end
-	return TooltipNeed(unit)
+	local need, source, kind, friend
+	if ns.DropNeeded(unit) then
+		need, source, kind = true, "drops", "loot"
+	else
+		need, source, kind, friend = TooltipNeed(unit)
+	end
+	local key = Key(unit)
+	if source ~= "related" then
+		kept[key] = need and { kind = kind, friend = friend } or nil
+	elseif need and kept[key] then
+		return true, "kept", kept[key].kind, kept[key].friend
+	end
+	return need, source, kind, friend
 end
 
 -- Players, objects and the dead are never marked: a corpse's loot has the game's own sparkle.
@@ -250,6 +269,7 @@ end
 
 function ns.ReleasePlate(unit)
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
+	if plate then kept[plate] = nil end
 	local mark = plate and plateMarks[plate]
 	if not mark then return end
 	plateMarks[plate] = nil
@@ -343,7 +363,10 @@ toolkit:EventFrame(ns.module, {
 	UNIT_NAME_UPDATE = UnitChanged,
 	NAME_PLATE_UNIT_ADDED = ns.UpdatePlate,
 	NAME_PLATE_UNIT_REMOVED = ns.ReleasePlate,
-	PLAYER_TARGET_CHANGED = ns.UpdateTarget,
+	PLAYER_TARGET_CHANGED = function()
+		kept.target = nil
+		ns.UpdateTarget()
+	end,
 	UNIT_QUEST_LOG_CHANGED = QuestLogChanged,
 	GROUP_ROSTER_UPDATE = refreshLater,
 	QUEST_LOG_UPDATE = refreshLater,

@@ -52,6 +52,7 @@
 - Leave out items that drop almost everywhere, such as cloth.
 - Show loot when a mob is needed for both a kill and a drop: it must die to be looted. Approved 2026-12-11 ("Bag only").
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.
+- Keep a plate's last readable answer while the plate holds the same unit, and show it while the game's yes or no says yes. A restriction hides the unit's GUID as well, so the plate is the only key. The target with no plate keeps its own until the target changes. Asked 2026-12-15 ("wouldn't that also mean we get data initially and could retain it", and "you still get the true false").
 - Count a hidden answer as no.
 - Read on plate add, on target change, and once a frame after a quest change.
 - Read one unit again when its hostility, rank or name changes, since a mob can turn into another.
