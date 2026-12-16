@@ -179,10 +179,11 @@ function ns.Need(unit)
 		need, source, kind, friend = TooltipNeed(unit)
 	end
 	local key = Key(unit)
-	if source ~= "related" then
-		kept[key] = need and { kind = kind, friend = friend } or nil
-	elseif need and kept[key] then
-		return true, "kept", kept[key].kind, kept[key].friend
+	-- The game's yes is about the player's own quests, so a kept answer comes back as the player's own.
+	if source ~= "related" or not need then
+		kept[key] = need and { kind = kind } or nil
+	elseif kept[key] then
+		return true, "kept", kept[key].kind, false
 	end
 	return need, source, kind, friend
 end
