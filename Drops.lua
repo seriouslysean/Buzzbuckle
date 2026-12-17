@@ -82,8 +82,9 @@ local function Compare(item)
 			named[place.quest] = named[place.quest] or {}
 			named[place.quest][place.index] = named[place.quest][place.index] or {}
 			named[place.quest][place.index][item] = place.need
-			-- question item named: does the client's own name for an item find it in a quest the seed does not know?
+			--@debug@
 			toolkit:Trace(ns.module, "item named", "quest", place.quest, "objective", place.index, "item", item)
+			--@end-debug@
 			ns.RefreshLater()
 		end
 	end
@@ -147,8 +148,9 @@ local function Ask(questID, index, objective)
 	asked[questID] = asked[questID] or {}
 	if letters == "" or asked[questID][index] == letters then return end
 	asked[questID][index] = letters
-	-- question item text: is a new quest's objective its item's name and a count, or words of its own that no name fits?
+	--@debug@
 	toolkit:Trace(ns.module, "item text", "quest", questID, "objective", index, "text", (toolkit.Describe(objective.text)))
+	--@end-debug@
 	places[letters] = places[letters] or {}
 	table.insert(places[letters], { quest = questID, index = index, need = objective.numRequired })
 	Walk()
@@ -224,8 +226,9 @@ local function Credit(item, guid, creature, wanted)
 	local new = not creatures[creature]
 	creatures[creature] = (creatures[creature] or 0) + 1
 	if new then ns.OfferItem(item) end
-	-- question drop learned: which mobs does play teach for an item, and how often does each drop it?
+	--@debug@
 	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature], "wanted", wanted)
+	--@end-debug@
 end
 
 -- An item new to the client has no binding to read until it loads, and its loot is seen once, so the read waits for it.
@@ -271,8 +274,9 @@ local function Match(questID, index, item, need, bodies)
 		quest[item] = want
 		want.objective, want.need, want.seen = index, need, want.seen + 1
 		want.build = select(2, GetBuildInfo())
-		-- question want learned: which item does play match to an objective, and does a later match disagree?
+		--@debug@
 		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
+		--@end-debug@
 	end
 	local wanted = LearnedWants(questID)[item] ~= nil
 	ns.OfferQuest(questID, news and item)
@@ -297,10 +301,12 @@ local function Learn(questID, index, count)
 			end
 		end
 	end
-	-- question drop unsure: when a quest item's count rises, why did the loot teach nothing?
 	if matches ~= 1 or not next(looted[item].bodies) then
-		return toolkit:Trace(ns.module, "drop unsure", "quest", questID, "have", objective.numFulfilled, "recent", recent,
+		--@debug@
+		toolkit:Trace(ns.module, "drop unsure", "quest", questID, "have", objective.numFulfilled, "recent", recent,
 			"matches", matches, "item", item)
+		--@end-debug@
+		return
 	end
 	local need, bodies = objective.numRequired, looted[item].bodies
 	WhenLoaded(item, function() Match(questID, index, item, need, bodies) end)
@@ -484,11 +490,14 @@ local function ReadHandIn()
 		end
 	end
 	if not next(wants) then return end
-	-- question hand in: does the window name a quest's items by ID, and do they differ from the seed or a match by count?
-	for item, count in pairs(wants) do
-		toolkit:Trace(ns.module, "hand in", "quest", questID, "item", item, "need", count, "seed", SeedWants(questID)[item],
-			"learned", (ns.db.learned.quests[questID] or {})[item] ~= nil)
+	--@debug@
+	if toolkit:Keeps(ns.module, "hand in") then
+		for item, count in pairs(wants) do
+			toolkit:Trace(ns.module, "hand in", "quest", questID, "item", item, "need", count, "seed", SeedWants(questID)[item],
+				"learned", (ns.db.learned.quests[questID] or {})[item] ~= nil)
+		end
 	end
+	--@end-debug@
 	-- Every item is kept, one no mark needs too: the row is what stops a later match by count on another character.
 	local before, quest = ns.db.learned.quests[questID] or {}, {}
 	ns.db.learned.quests[questID] = quest
@@ -538,8 +547,12 @@ local function ReadVendor()
 		local item, info = GetMerchantItemID(index), C_MerchantFrame.GetItemInfo(index)
 		if item and info and info.numAvailable < 0 and not Sold(item) then
 			ns.db.sold[item], culled = true, true
-			-- question vendor cull: which quest items does a vendor sell that the seed's sold list lacks, and did play learn drops for any?
-			toolkit:Trace(ns.module, "vendor cull", "item", item, "had_learned", ns.db.learned.items[item] ~= nil, "seeded", next(SeedCreatures(item)) ~= nil)
+			--@debug@
+			if toolkit:Keeps(ns.module, "vendor cull") then
+				toolkit:Trace(ns.module, "vendor cull", "item", item, "had_learned", ns.db.learned.items[item] ~= nil,
+					"seeded", next(SeedCreatures(item)) ~= nil)
+			end
+			--@end-debug@
 		end
 	end
 	if culled then

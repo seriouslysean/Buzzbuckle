@@ -19,6 +19,16 @@ end
 ns.module.testerKeep = { ["target mark"] = true }
 ns.module.testerFacts = { place = true }
 
+-- The feature files' own traces.
+-- question item named: does the client's own name for an item find it in a quest the seed does not know?
+-- question item text: is a new quest's objective its item's name and a count, or words of its own that no name fits?
+-- question drop learned: which mobs does play teach for an item, and how often does each drop it?
+-- question want learned: which item does play match to an objective, and does a later match disagree?
+-- question drop unsure: when a quest item's count rises, why did the loot teach nothing?
+-- question hand in: does the window name a quest's items by ID, and do they differ from the seed or a match by count?
+-- question vendor cull: which quest items does a vendor sell that the seed's sold list lacks, and did play learn drops for any?
+-- question target mark: why does a targeted mob have a mark, or none?
+
 function ns.Perf(name, started)
 	toolkit:Time(ns.module, name, started)
 end

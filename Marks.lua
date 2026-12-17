@@ -128,6 +128,14 @@ local function Stronger(a, b)
 	return (RANK[b] or 0) > (RANK[a] or 0) and b or a
 end
 
+-- A hidden line never takes back a need already read.
+local function Fallback(unit, need, needed, friend, friendNeeded)
+	if need then return need, "tooltip", needed end
+	local related, source = Related(unit)
+	if friend and not related then return true, "friend", friendNeeded, true end
+	return related, source
+end
+
 -- Whether the unit is needed, where that was read, the kind, and whether only a friend needs it. In a group the tooltip
 -- names each member over their objectives, the player too. The player's own need always wins.
 local function TooltipNeed(unit)
@@ -135,23 +143,16 @@ local function TooltipNeed(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
 	local player, ours, questID = UnitGUID("player"), true, nil
 	local need, needed, friend, friendNeeded = false, nil, false, nil
-	-- A hidden line never takes back a need already read.
-	local function Fallback()
-		if need then return need, "tooltip", needed end
-		local related, source = Related(unit)
-		if friend and not related then return true, "friend", friendNeeded, true end
-		return related, source
-	end
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
-		if not toolkit.Readable(kind) then return Fallback() end
+		if not toolkit.Readable(kind) then return Fallback(unit, need, needed, friend, friendNeeded) end
 		if kind == LINE.QuestTitle then
 			questID, ours = line.id, true
 		elseif kind == LINE.QuestPlayer then
-			if Hidden(line.guid) then return Fallback() end
+			if Hidden(line.guid) then return Fallback(unit, need, needed, friend, friendNeeded) end
 			ours = line.guid == nil or line.guid == player
 		elseif kind == LINE.QuestObjective and (ours or ns.db.markFriends ~= false) then
-			if ours and Hidden(line.completed) then return Fallback() end
+			if ours and Hidden(line.completed) then return Fallback(unit, need, needed, friend, friendNeeded) end
 			if ours and line.completed == false then
 				need, needed = true, Stronger(needed, QuestKind(questID, line.numRequired))
 			elseif not ours and toolkit.Readable(line.completed) and line.completed == false then
@@ -181,17 +182,19 @@ function ns.Need(unit)
 	local key = Key(unit)
 	-- The game's yes is about the player's own quests, so a kept answer comes back as the player's own.
 	if source ~= "related" or not need then
-		kept[key] = need and { kind = kind } or nil
-	elseif kept[key] then
-		return true, "kept", kept[key].kind, false
+		-- false keeps a need whose kind was not read.
+		if need then kept[key] = kind or false else kept[key] = nil end
+	elseif kept[key] ~= nil then
+		return true, "kept", kept[key] or nil, false
 	end
 	return need, source, kind, friend
 end
 
 -- Players, objects and the dead are never marked: a corpse's loot has the game's own sparkle.
+local UNMARKABLE = { UnitIsPlayer, UnitIsGameObject, UnitIsDead }
 local function Markable(unit)
 	if not toolkit.Readable(UnitExists(unit)) or not UnitExists(unit) then return false end
-	for _, test in ipairs({ UnitIsPlayer, UnitIsGameObject, UnitIsDead }) do
+	for _, test in ipairs(UNMARKABLE) do
 		local value = test(unit)
 		if not toolkit.Readable(value) or value then return false end
 	end
@@ -296,22 +299,29 @@ local function MakePortraitMark()
 	PlacePortrait()
 end
 
+--@debug@
 local lastTarget -- the target's last answer in the log, since every quest event reads it again
+--@end-debug@
 function ns.UpdateTarget()
 	if not portraitMark then return end
 	local started = ns.Perf and debugprofilestop()
 	portraitMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
 	local want, kind, friend, why, source = Wanted("target", "markPortrait")
-	Paint(portraitMark, kind, PORTRAIT_SIZE)
-	portraitMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
-	portraitMark:SetShown(TargetFrame:IsShown() and want)
-	local _, id = toolkit.GUID(UnitGUID("target"))
-	local answer = why and id and table.concat({ id, why, source or "-", kind or "-", tostring(friend == true) }, " ")
-	if answer and answer ~= lastTarget then
-		-- question target mark: why does a targeted mob have a mark, or none?
-		toolkit:Trace(ns.module, "target mark", "creature", id, "why", why, "source", source, "kind", kind, "friend", friend == true)
+	if want then
+		Paint(portraitMark, kind, PORTRAIT_SIZE)
+		portraitMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 	end
-	lastTarget = answer
+	portraitMark:SetShown(TargetFrame:IsShown() and want)
+	--@debug@
+	if toolkit:Keeps(ns.module, "target mark") then
+		local _, id = toolkit.GUID(UnitGUID("target"))
+		local answer = why and id and table.concat({ id, why, source or "-", kind or "-", tostring(friend == true) }, " ")
+		if answer and answer ~= lastTarget then
+			toolkit:Trace(ns.module, "target mark", "creature", id, "why", why, "source", source, "kind", kind, "friend", friend == true)
+		end
+		lastTarget = answer
+	end
+	--@end-debug@
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
