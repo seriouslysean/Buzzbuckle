@@ -6,6 +6,7 @@
 ## Version: @project-version@
 ## X-License: GPL-3.0
 ## X-Website: https://github.com/seriouslysean/Buzzbuckle
+## X-Curse-Project-ID: 1882824
 ## SavedVariables: BuzzbuckleDB
 ## IconTexture: Interface\AddOns\Buzzbuckle\Art\Icon
 
