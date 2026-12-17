@@ -6,7 +6,7 @@ globals = { "BuzzbuckleDB", "SlashCmdList", "SLASH_BOLTGRIP1", "BINDING_HEADER_J
 max_line_length = false
 ignore = { "21./self", "212" }
 read_globals = {
-	"EventUtil", "GENERAL", "LibStub", "Enum", "CreateFrame", "CreateFramePool", "C_NamePlate", "NamePlateSetupOptions", "NamePlateConstants", "C_QuestLog", "C_Item", "wipe", "GetNumLootItems", "GetLootSlotLink", "GetLootSourceInfo", "GetQuestID", "GetNumQuestItems", "GetQuestItemLink", "GetQuestItemInfo", "GetQuestItemInfoLootType", "GetBuildInfo", "GetMerchantNumItems", "GetMerchantItemID",
+	"EventUtil", "GENERAL", "LibStub", "Enum", "CreateFrame", "CreateFramePool", "C_NamePlate", "NamePlateSetupOptions", "NamePlateConstants", "C_QuestLog", "C_Item", "wipe", "GetNumLootItems", "GetLootSlotLink", "GetLootSourceInfo", "GetQuestID", "GetNumQuestItems", "GetQuestItemLink", "GetQuestItemInfo", "GetQuestItemInfoLootType", "GetBuildInfo", "GetMerchantNumItems", "GetMerchantItemID", "C_MerchantFrame",
 	"C_TooltipInfo", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
 	"UnitIsTapDenied", "UnitCanAttack", "UnitClassification", "C_Container", "C_Minimap", "C_QuestItemUse", "ItemLocation", "NUM_BAG_SLOTS", "InCombatLockdown", "debugprofilestop", "GetTime", "Item", "OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION", "UIParent",
 }

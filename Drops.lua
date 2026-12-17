@@ -522,12 +522,13 @@ local function ForgetSold()
 	end
 end
 
--- The open vendor's goods, from the game. Each one new here is culled from what play and friends taught.
+-- The open vendor's goods, from the game. Each one new here is culled from what play and friends taught. A limited
+-- supply runs out, so what it carries stays marked (docs/design.md). Blizzard's merchant window counts a stock above 0 and greys one of 0 as sold out, so unlimited reads below 0 (`MerchantFrame.lua`).
 local function ReadVendor()
 	local culled = false
 	for index = 1, GetMerchantNumItems() do
-		local item = GetMerchantItemID(index)
-		if item and not Sold(item) then
+		local item, info = GetMerchantItemID(index), C_MerchantFrame.GetItemInfo(index)
+		if item and info and info.numAvailable < 0 and not Sold(item) then
 			ns.db.sold[item], culled = true, true
 			-- question vendor cull: which quest items does a vendor sell that the seed's sold list lacks, and did play learn drops for any?
 			toolkit:Trace(ns.module, "vendor cull", "item", item, "had_learned", ns.db.learned.items[item] ~= nil, "seeded", next(SeedCreatures(item)) ~= nil)
