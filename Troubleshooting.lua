@@ -315,22 +315,36 @@ if not toolkit.IsTester(ns.module) then
 		description = "Ask the game about every quest and mob on the drop list" })
 end
 
--- question loot quest: does the loot window say which quest an ordinary item is for, so its item needs no list?
-local lootSeen = {}
-local function LootQuest()
+-- question item facts: does anything the client says about an item tell one a vendor sells from a drop, so the sold list
+-- could go? Vendor lines are the known sold, loot lines the rest, each item once a session.
+local factsSeen = {}
+local function ItemFacts(item, from)
+	if factsSeen[item] then return end
+	local _, _, quality, level, minLevel, _, _, stack, equip, _, sell, class, subclass, bind, expansion, set, reagent =
+		C_Item.GetItemInfo(item)
+	if quality == nil then return end
+	factsSeen[item] = true
+	local tooltip, lines = C_TooltipInfo.GetItemByID(item), {}
+	for _, line in ipairs(tooltip and tooltip.lines or {}) do table.insert(lines, line.type) end
+	toolkit:Trace(ns.module, "item facts", "item", item, "from", from, "sold", ns.Sold(item) and true or false,
+		"listed", ns.QUEST_DROPS.sold[item] == true, "quality", quality, "level", level, "min_level", minLevel, "class", class,
+		"subclass", subclass, "stack", stack, "equip", equip, "sell", sell, "bind", bind, "expansion", expansion,
+		"set", toolkit.Describe(set), "reagent", toolkit.Describe(reagent), "spell", C_Item.GetItemSpell(item) ~= nil,
+		"unique", toolkit.Describe((C_Item.GetItemUniquenessByID(item))), "lines", (table.concat(lines, ",")))
+end
+
+local function LootFacts()
 	for slot = 1, GetNumLootItems() do
 		local link = GetLootSlotLink(slot)
 		local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
-		local guid = GetLootSourceInfo(slot)
-		local key = item and toolkit.Readable(guid) and guid .. ":" .. item
-		if key and not lootSeen[key] then
-			lootSeen[key] = true
-			local isQuestItem, questID, isActive = select(7, GetLootSlotInfo(slot))
-			local _, creature = toolkit.GUID(guid)
-			toolkit:Trace(ns.module, "loot quest", "item", item, "creature", creature, "game_named", creature and gameNamed[creature] == true,
-				"quest_item", toolkit.Describe(isQuestItem), "quest", toolkit.Describe(questID), "active", toolkit.Describe(isActive),
-				"bind", (toolkit.Describe(select(14, C_Item.GetItemInfo(item)))))
-		end
+		if item then ItemFacts(item, "loot") end
+	end
+end
+
+local function VendorFacts()
+	for index = 1, GetMerchantNumItems() do
+		local item = GetMerchantItemID(index)
+		if item then ItemFacts(item, "vendor") end
 	end
 end
 
@@ -395,8 +409,9 @@ function handlers.PLAYER_ENTERING_WORLD()
 	lookAgain()
 end
 
-handlers.LOOT_READY = LootQuest
-handlers.LOOT_OPENED = LootQuest
+handlers.LOOT_READY = LootFacts
+handlers.LOOT_OPENED = LootFacts
+handlers.MERCHANT_SHOW = VendorFacts
 
 function handlers.NAME_PLATE_UNIT_ADDED(unit)
 	if toolkit.Readable(UnitIsPlayer(unit)) and UnitIsPlayer(unit) then return end

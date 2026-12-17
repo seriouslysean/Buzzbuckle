@@ -2,7 +2,8 @@
 """Generate Data/QuestDrops.lua: the creatures that drop each ordinary item a quest asks for.
 
 The client's unit tooltip names a quest on a mob that drops a quest-bound item, but not on every one that drops an
-ordinary item (docs/design.md). This covers the ordinary ones, less the items in CLIENT_NAMES and NO_QUEST.
+ordinary item (docs/design.md). This covers the ordinary ones, less the items in CLIENT_NAMES and NO_QUEST. An item a
+vendor sells without a limited supply goes in the sold set instead, since the client says nothing that tells it from a drop (docs/design.md).
 
 Input (downloaded by hand, never committed): cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 
@@ -18,7 +19,8 @@ import re
 import sys
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Data", "QuestDrops.lua")
-SOURCE = "cmangos/classic-db 28ef625 quest_template, item_template, creature_template, creature_loot_template"
+SOURCE = ("cmangos/classic-db 28ef625 quest_template, item_template, creature_template, creature_loot_template, "
+          "npc_vendor, npc_vendor_template")
 MIN_CHANCE = 5
 MAX_CREATURES = 150  # the widest kept item has 141 creatures, the narrowest cloth 340
 QUEST_BOUND = "4"
@@ -81,7 +83,9 @@ def read_existing():
         found = re.search(r"^\t%s = \[\[\n(.*?)\]\]" % block, text, re.S | re.M)
         for key, value in re.findall(r"^(\d+)=(.+)$", found.group(1) if found else "", re.M):
             old[f"{block}[{key}]"] = value
-    old.update({f"common[{item}]": "true" for item in re.findall(r"^\t\t\[(\d+)\] = true", text, re.M)})
+    for block in ("common", "sold"):
+        found = re.search(r"^\t%s = \{\n(.*?)^\t\}" % block, text, re.S | re.M)
+        old.update({f"{block}[{item}]": "true" for item in re.findall(r"\[(\d+)\] = true", found.group(1) if found else "")})
     return old
 
 
@@ -95,6 +99,8 @@ def main(argv):
     looters = {}
     for r in table(sql, "creature_template"):
         looters.setdefault(r["LootId"], []).append(int(r["Entry"]))
+    # A limited supply runs out, so players still farm what only such vendors carry.
+    vended = {r["item"] for name in ("npc_vendor", "npc_vendor_template") for r in table(sql, name) if r["maxcount"] == "0"}
     loot = list(table(sql, "creature_loot_template"))
     # In a group, the rows with no chance of their own share what the others leave.
     group_left, group_open = {}, {}
@@ -112,12 +118,17 @@ def main(argv):
         if int(r["mincountOrRef"]) > 0 and chance >= MIN_CHANCE:
             drops.setdefault(r["item"], set()).update(looters.get(r["entry"], []))
 
-    quests, kept, wide, named, last = {}, set(), {}, {}, 0
+    quests, kept, wide, named, sold, last = {}, set(), {}, {}, {}, 0
     for quest in table(sql, "quest_template"):
         last = max(last, int(quest["entry"]))
         for slot in range(1, 5):
             item, need = quest[f"ReqItemId{slot}"], int(quest[f"ReqItemCount{slot}"])
-            if item not in items or items[item]["bonding"] == QUEST_BOUND or not drops.get(item) or need < 1:
+            if item not in items or items[item]["bonding"] == QUEST_BOUND or need < 1:
+                continue
+            if item in vended:
+                sold[int(item)] = items[item]["name"]
+                continue
+            if not drops.get(item):
                 continue
             if int(item) in CLIENT_NAMES:
                 named[int(item)] = items[item]["name"]
@@ -136,6 +147,7 @@ def main(argv):
     entries = {f"quests[{quest}]": row for quest, row in quest_rows.items()}
     entries.update({f"items[{item}]": row for item, row in item_rows.items()})
     entries.update({f"common[{item}]": "true" for item in {**wide, **named}})
+    entries.update({f"sold[{item}]": "true" for item in sold})
 
     old = read_existing()
     changed = [key for key in old if entries.get(key) != old[key]]
@@ -151,17 +163,20 @@ def main(argv):
         "-- Each text opens with an empty line, so every row follows a line end.",
         "-- quests: quest ID = item:how many, ... items: item ID = creature, ... Values are in base 36.",
         "-- common: items never to mark or learn, too widely dropped or named on their mobs by the client. last: the highest quest ID in the source.",
+        "-- sold: items a quest asks for that a vendor sells without a limited supply, never to mark or learn.",
         "ns.QUEST_DROPS = {",
         f"\tlast = {last},",
         "\tcommon = {",
     ]
     lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted({**wide, **named}.items())]
+    lines += ["\t},", "\tsold = {"]
+    lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted(sold.items())]
     lines += ["\t},"]
     for block, rows in (("quests", quest_rows), ("items", item_rows)):
         lines += [f"\t{block} = [[", ""] + [f"{key}={row}" for key, row in rows.items()] + ["]],"]
     lines += ["}"]
     open(OUT, "w", encoding="utf-8").write("\n".join(lines) + "\n")
-    print(f"wrote {len(quests)} quests, {len(kept)} items; skipped as too common: {', '.join(sorted(wide.values()))}")
+    print(f"wrote {len(quests)} quests, {len(kept)} items, {len(sold)} sold; skipped as too common: {', '.join(sorted(wide.values()))}")
 
 
 if __name__ == "__main__":

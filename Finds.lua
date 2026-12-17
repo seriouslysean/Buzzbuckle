@@ -55,7 +55,7 @@ ns.share = toolkit:NewShare(ns.module, {
 		local changed = false
 		for _, row in ipairs(rows) do
 			-- A vendor sells it, so a drop of it is no clue (Drops.lua, Ordinary).
-			if not ns.db.sold[row.i] then
+			if not ns.Sold(row.i) then
 				local quest = ns.db.shared[row.q] or {}
 				local want = quest[row.i]
 				if not want then

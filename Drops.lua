@@ -19,6 +19,12 @@ local seedWants, seedCreatures = {}, {} -- the seed's rows for the active quests
 local LOOT_SECONDS = 3 -- the count rises within about a second of the loot
 local SETTLE_SECONDS = 1 -- the quest's count can rise before the bags' does, and another looted item matches meanwhile
 
+-- An item a vendor sells, from the seed or a vendor opened on this account.
+local function Sold(item)
+	return seed.sold[item] or ns.db.sold[item]
+end
+ns.Sold = Sold
+
 -- A seed row, "ID=value,value" on a line of its own with its values in base 36. The text opens with a line end.
 -- Found as plain text: a pattern tries every byte of the 20 KB, and a quest turned in reads dozens of rows.
 local function Row(text, id)
@@ -166,7 +172,7 @@ local SeedCreatures = ns.SeedCreatures
 -- An item the client has not loaded yet has no binding to read, so it waits for the next read.
 local function Ordinary(item)
 	local bind = select(14, C_Item.GetItemInfo(item))
-	return bind ~= nil and bind ~= Enum.ItemBind.Quest and not seed.common[item] and not ns.db.sold[item]
+	return bind ~= nil and bind ~= Enum.ItemBind.Quest and not seed.common[item] and not Sold(item)
 end
 
 -- The items to trust for a quest beyond the seed's. The hand-in window lists them for certain, and then they are the only
@@ -353,7 +359,7 @@ end
 local function NeedItems(wants, short, heard)
 	for item, count in pairs(wants) do
 		known[item] = true
-		if short and not ns.db.sold[item] and C_Item.GetItemCount(item) < count then
+		if short and not Sold(item) and C_Item.GetItemCount(item) < count then
 			shortItems[item] = true
 			for creature in pairs(SeedCreatures(item)) do needed[creature] = true end
 			for creature in pairs(ns.db.learned.items[item] or {}) do needed[creature] = true end
@@ -492,20 +498,26 @@ local function ReadHandIn()
 	ns.RefreshMarks()
 end
 
--- Forgets every drop learned or heard for an item, and withdraws what this account sent of it. A hand-in's answer stays,
--- since it is what stops a later match by count from guessing another item for the objective.
-local function Forget(item)
-	ns.db.learned.items[item] = nil
-	for questID, quest in pairs(ns.db.learned.quests) do
-		local want = quest[item]
-		if want then
-			if want.rev then ns.share:Forget(want) end
-			if not want.sure then quest[item] = nil end
-			if not next(quest) then ns.db.learned.quests[questID] = nil end
+-- Forgets every drop learned or heard for a sold item, and withdraws what this account sent of it. A hand-in's answer
+-- stays, since it is what stops a later match by count from guessing another item for the objective.
+local function ForgetSold()
+	local learned = ns.db.learned
+	for item in pairs(learned.items) do
+		if Sold(item) then learned.items[item] = nil end
+	end
+	for questID, quest in pairs(learned.quests) do
+		for item, want in pairs(quest) do
+			if Sold(item) then
+				if want.rev then ns.share:Forget(want) end
+				if not want.sure then quest[item] = nil end
+			end
 		end
+		if not next(quest) then learned.quests[questID] = nil end
 	end
 	for questID, quest in pairs(ns.db.shared) do
-		quest[item] = nil
+		for item in pairs(quest) do
+			if Sold(item) then quest[item] = nil end
+		end
 		if not next(quest) then ns.db.shared[questID] = nil end
 	end
 end
@@ -515,15 +527,14 @@ local function ReadVendor()
 	local culled = false
 	for index = 1, GetMerchantNumItems() do
 		local item = GetMerchantItemID(index)
-		if item and not ns.db.sold[item] then
+		if item and not Sold(item) then
 			ns.db.sold[item], culled = true, true
-			local held = ns.db.learned.items[item] ~= nil
-			Forget(item)
-			-- question vendor cull: which quest items does a vendor sell, and did play learn drops for any?
-			toolkit:Trace(ns.module, "vendor cull", "item", item, "had_learned", held, "seeded", next(SeedCreatures(item)) ~= nil)
+			-- question vendor cull: which quest items does a vendor sell that the seed's sold list lacks, and did play learn drops for any?
+			toolkit:Trace(ns.module, "vendor cull", "item", item, "had_learned", ns.db.learned.items[item] ~= nil, "seeded", next(SeedCreatures(item)) ~= nil)
 		end
 	end
 	if culled then
+		ForgetSold()
 		ns.ReadDrops()
 		ns.RefreshMarks()
 	end
@@ -542,7 +553,7 @@ toolkit:EventFrame(ns.module, {
 
 -- What a newer seed covers leaves the saved data, except what a hand-in window named. A sold item leaves it whole.
 function ns.PruneLearned()
-	for item in pairs(ns.db.sold) do Forget(item) end
+	ForgetSold()
 	local learned = ns.db.learned
 	for item, creatures in pairs(learned.items) do
 		for creature in pairs(SeedCreatures(item)) do creatures[creature] = nil end

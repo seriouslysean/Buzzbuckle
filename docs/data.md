@@ -5,12 +5,13 @@
 The order is the game's own data, then the seed, then play ("infer as much as possible from game data, fill only where we need to, save and share", 2026-12-12).
 
 - Seed: `Data/QuestDrops.lua` (`ns.QUEST_DROPS`), shipped, made by `tools/quest_drops.py`. It holds only ordinary items, less those the client's cache shows it names on every mob (4) and those no quest the server answers for asks for (70). Approved 2026-12-14.
+  - `sold` lists the items a quest asks for that a vendor sells without a limited supply (33). They are never learned, marked or sent.
   - It is text. `Drops.lua` unpacks the rows of the quests in the log and drops them when the quest goes.
   - Measured on the Mac in LuaJIT, 2026-12-12: 27 KB of memory, against 174 KB as tables.
 - Learned: `BuzzbuckleDB.learned`, account-wide, what play showed and the seed lacks.
   - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `build` the client build that last taught it.
   - `items[item ID][creature ID]`: how many bodies gave it.
-- Sold: `BuzzbuckleDB.sold[item ID]`, account-wide, every item an opened vendor listed. Its learned and heard drops are deleted, except a hand-in's answer, and it is never learned, marked or sent again.
+- Sold: `BuzzbuckleDB.sold[item ID]`, account-wide, every item an opened vendor listed that the seed does not. Its learned and heard drops are deleted, except a hand-in's answer, and it is never learned, marked or sent again.
 - All three hold IDs and counts only.
 - Ship, save and share no names: they are localized ("it has to be ids only due to localization", 2026-12-12).
 
