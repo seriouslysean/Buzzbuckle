@@ -60,11 +60,13 @@ local function Letters(text)
 	return (text:gsub("%d+/%d+", "", 1):gsub("\239\188\154", ""):gsub("\194\160", ""):gsub("[%s%p]", ""))
 end
 
+--@debug@
 -- Whether a quest's text names this item. Both strings are the client's own, so every language works.
 function ns.NameFits(text, item)
 	local letters = Letters(text)
 	return letters ~= "" and letters == Letters(C_Item.GetItemNameByID(item))
 end
+--@end-debug@
 
 -- A quest the seed does not know may still want an item with known drops. One walk over those items' names serves every
 -- new objective, a few items a step, so neither a frame nor the server gets them all at once (toolkit docs/rules.md,
@@ -97,7 +99,7 @@ local function EndWalk()
 end
 
 local Walk
-local function Step()
+local function WalkStep()
 	local started = ns.Perf and debugprofilestop()
 	for _ = 1, NAMES_PER_STEP do
 		at = at + 1
@@ -115,7 +117,7 @@ local function Step()
 		end
 	end
 	if ns.Perf then ns.Perf("item names step", started) end
-	if queue then return C_Timer.After(STEP_SECONDS, Step) end
+	if queue then return C_Timer.After(STEP_SECONDS, WalkStep) end
 	-- An objective that came in mid-walk has missed the names before it.
 	if again then return Walk() end
 	EndWalk()
@@ -129,7 +131,7 @@ function Walk()
 	queue, at, again = {}, 0, false
 	for item in seed.items:gmatch("\n(%d+)=") do table.insert(queue, tonumber(item)) end
 	for item in pairs(ns.db.learned.items) do table.insert(queue, item) end
-	C_Timer.After(STEP_SECONDS, Step)
+	C_Timer.After(STEP_SECONDS, WalkStep)
 end
 
 -- The client answers for every addon's items, so it is listened to only while one of these is on its way.
@@ -261,7 +263,8 @@ local function Match(questID, index, item, need, bodies)
 	for _, want in pairs(quest) do sure = sure or want.sure end
 	local want = quest[item]
 	local open = not sure and not SeedWants(questID)[item] and (want or not settled)
-	if open and not NewEvidence(questID, item, bodies) then
+	local fresh = open and NewEvidence(questID, item, bodies)
+	if open and not fresh then
 		if want and want.objective ~= index and want.seen == 1 then
 			if want.rev then ns.share:Forget(want) end
 			quest[item] = nil
@@ -273,7 +276,6 @@ local function Match(questID, index, item, need, bodies)
 		news = want.need ~= need
 		quest[item] = want
 		want.objective, want.need, want.seen = index, need, want.seen + 1
-		want.build = select(2, GetBuildInfo())
 		--@debug@
 		toolkit:Trace(ns.module, "want learned", "quest", questID, "objective", index, "item", item, "seen", want.seen, "sure", want.sure)
 		--@end-debug@
@@ -414,6 +416,9 @@ end
 -- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
 -- name the rest.
 local function FindKnown()
+	-- A loading screen ends every loot window, so what was counted before it is never read again.
+	wipe(counted)
+	wipe(matched)
 	ns.FindShared()
 	for id in seed.quests:gmatch("\n(%d+)=") do
 		local questID = tonumber(id)
@@ -439,6 +444,9 @@ local function ReadLoot()
 	if ns.db.enabled == false then return end
 	local now = GetTime()
 	wipe(slotItems)
+	for item, loot in pairs(looted) do
+		if now - loot.at > LOOT_SECONDS then looted[item] = nil end
+	end
 	for slot = 1, GetNumLootItems() do
 		local link = GetLootSlotLink(slot)
 		local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
@@ -504,7 +512,7 @@ local function ReadHandIn()
 	for item, count in pairs(wants) do
 		local want = before[item] or { seen = 0 }
 		local news = not want.sure or want.need ~= count
-		want.need, want.sure, want.build = count, true, select(2, GetBuildInfo())
+		want.need, want.sure = count, true
 		quest[item] = want
 		if news then ns.OfferQuest(questID, item) end
 	end

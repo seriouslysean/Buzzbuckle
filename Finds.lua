@@ -5,7 +5,7 @@ local wire = toolkit.wire
 
 local MAX_CREATURES, MAX_NEED = 20, 200
 local MATCHES = 2 -- separate loots before a match by count is sent
-local heard = 0 -- drops new to this account since the last line about them
+local newFinds = 0 -- drops new to this account since the last line about them
 
 -- The creatures that gave the item, the most often seen first.
 local function Creatures(item)
@@ -62,7 +62,7 @@ ns.share = toolkit:NewShare(ns.module, {
 					want = { need = row.n, sure = row.s or nil, creatures = {} }
 					ns.db.shared[row.q], quest[row.i] = quest, want
 					changed = true
-					if not (ns.db.learned.quests[row.q] or {})[row.i] then heard = heard + 1 end
+					if not (ns.db.learned.quests[row.q] or {})[row.i] then newFinds = newFinds + 1 end
 				elseif row.s and not want.sure then
 					want.need, want.sure, changed = row.n, true, true
 				end
@@ -81,8 +81,8 @@ ns.share = toolkit:NewShare(ns.module, {
 	sending = function() return ns.db.enabled ~= false end,
 	receiving = function() return ns.db.enabled ~= false end,
 	changed = function()
-		if heard > 0 and ns.db.chatAlerts ~= false and toolkit.TakesFriends(ns.db) then toolkit:Say(ns.module, ns.voice.dropsHeard, heard) end
-		heard = 0
+		if newFinds > 0 and ns.db.chatAlerts ~= false and toolkit.TakesFriends(ns.db) then toolkit:Say(ns.module, ns.voice.dropsHeard, newFinds) end
+		newFinds = 0
 		ns.FindShared()
 		ns.RefreshLater()
 	end,

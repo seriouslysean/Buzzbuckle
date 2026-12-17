@@ -36,17 +36,16 @@ local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstant
 local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10
 local PORTRAIT_SIZE = 13
 local FRIEND_ALPHA = 0.5 -- on a mark only a friend needs
--- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up or down
--- and to the left of its center.
+-- The mark sits on the 58 px portrait ring (Blizzard_UnitFrame/Mainline/TargetFrame.xml, Portrait), up and to the left of
+-- its center.
 local RING_OFFSET = 21
-local CORNER_Y = 1 -- 1 sits above the center. A bottom-left build to compare lives on its own branch.
 -- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
 local PREBUILT, PER_FRAME = 20, 4
 local LINE = Enum.TooltipDataLineType
 
 local holder = CreateFrame("Frame")
 holder:Hide()
-local pool = CreateFramePool("Frame", holder, nil, function(_, mark)
+local pool = CreateUnsecuredFramePool("Frame", holder, nil, function(_, mark)
 	mark:Hide()
 	mark:ClearAllPoints()
 	mark:SetParent(holder)
@@ -204,7 +203,7 @@ end
 -- A unit the player cannot attack wants an interaction first: talk, or a quest item used on it. One that then turns
 -- hostile shows the sword, whatever the quest wants of it, so the two steps read apart. Kept by creature ID for the session.
 local interactFirst = {}
-local function Step(unit, kind)
+local function ActionKind(unit, kind)
 	local attackable = UnitCanAttack("player", unit)
 	if not toolkit.Readable(attackable) then return kind end
 	local _, id = toolkit.GUID(UnitGUID(unit))
@@ -228,7 +227,7 @@ local function Wanted(unit, place)
 	if not Markable(unit) then return false end
 	local need, source, kind, friend = ns.Need(unit)
 	if not need then return false, nil, nil, "not_needed", source end
-	kind = Step(unit, kind)
+	kind = ActionKind(unit, kind)
 	if (kind == "kill" or kind == "loot") and TaggedByOthers(unit) then return false, kind, friend, "tagged", source end
 	return true, kind, friend, "needed", source
 end
@@ -247,7 +246,7 @@ local function PlaceOnPlate(mark, plate)
 	return icons and icons.classificationAtlasElement and ELITE_GAP or BOX_GAP
 end
 
-function ns.UpdatePlate(unit)
+local function UpdatePlate(unit)
 	local started = ns.Perf and debugprofilestop()
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
@@ -271,7 +270,7 @@ function ns.UpdatePlate(unit)
 	if ns.Perf then ns.Perf("plate read", started) end
 end
 
-function ns.ReleasePlate(unit)
+local function ReleasePlate(unit)
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if plate then kept[plate] = nil end
 	local mark = plate and plateMarks[plate]
@@ -283,7 +282,7 @@ end
 local function PlacePortrait()
 	local portrait = TargetFrame.TargetFrameContainer.Portrait
 	portraitMark:ClearAllPoints()
-	portraitMark:SetPoint("CENTER", portrait, "CENTER", -RING_OFFSET, CORNER_Y * RING_OFFSET)
+	portraitMark:SetPoint("CENTER", portrait, "CENTER", -RING_OFFSET, RING_OFFSET)
 end
 
 -- The target frame is a secure button, so the mark is never its child. It only points at the portrait and takes the
@@ -332,7 +331,7 @@ function ns.RefreshMarks()
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
 		-- The client's plates hold their unit as GetUnit (Blizzard_NamePlateBase.lua).
 		local unit = plate.GetUnit and plate:GetUnit()
-		if unit then ns.UpdatePlate(unit) end
+		if unit then UpdatePlate(unit) end
 	end
 	ns.UpdateTarget()
 end
@@ -354,7 +353,7 @@ local function UnitChanged(unit)
 	if unit == "target" then
 		ns.UpdateTarget()
 	elseif unit:find("^nameplate") then
-		ns.UpdatePlate(unit)
+		UpdatePlate(unit)
 	end
 end
 
@@ -373,8 +372,8 @@ toolkit:EventFrame(ns.module, {
 	UNIT_FACTION = UnitChanged,
 	UNIT_CLASSIFICATION_CHANGED = UnitChanged,
 	UNIT_NAME_UPDATE = UnitChanged,
-	NAME_PLATE_UNIT_ADDED = ns.UpdatePlate,
-	NAME_PLATE_UNIT_REMOVED = ns.ReleasePlate,
+	NAME_PLATE_UNIT_ADDED = UpdatePlate,
+	NAME_PLATE_UNIT_REMOVED = ReleasePlate,
 	PLAYER_TARGET_CHANGED = function()
 		kept.target = nil
 		ns.UpdateTarget()

@@ -9,7 +9,7 @@ The order is the game's own data, then the seed, then play ("infer as much as po
   - It is text. `Drops.lua` unpacks the rows of the quests in the log and drops them when the quest goes.
   - Measured on the Mac in LuaJIT, 2026-12-12: 27 KB of memory, against 174 KB as tables.
 - Learned: `BuzzbuckleDB.learned`, account-wide, what play showed and the seed lacks.
-  - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `build` the client build that last taught it.
+  - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `rev` the revision the toolkit sent it at (kit docs/sharing.md).
   - `items[item ID][creature ID]`: how many bodies gave it.
 - Sold: `BuzzbuckleDB.sold[item ID]`, account-wide, every item an opened vendor sells without a limited supply that the seed does not list. Its learned and heard drops are deleted, except a hand-in's answer, and it is never learned, marked or sent again.
 - All three hold IDs and counts only.
