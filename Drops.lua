@@ -74,7 +74,6 @@ local places = {} -- an objective's letters to the quests that want them, while 
 local asking = {} -- item ID to true while the client loads it, false once that has failed
 local waiting = 0
 local queue, at, again
-local refreshLater = toolkit:Coalesce(ns.module, function() ns.RefreshMarks() end, nil, "item names found")
 local nameFrame
 
 local function Compare(item)
@@ -85,7 +84,7 @@ local function Compare(item)
 			named[place.quest][place.index][item] = place.need
 			-- question item named: does the client's own name for an item find it in a quest the seed does not know?
 			toolkit:Trace(ns.module, "item named", "quest", place.quest, "objective", place.index, "item", item)
-			refreshLater()
+			ns.RefreshLater()
 		end
 	end
 end
@@ -278,7 +277,7 @@ local function Match(questID, index, item, need, bodies)
 	local wanted = LearnedWants(questID)[item] ~= nil
 	ns.OfferQuest(questID, news and item)
 	for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
-	refreshLater()
+	ns.RefreshLater()
 end
 
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
@@ -318,7 +317,7 @@ local function ReadProgress(questID, objectives)
 			if before[index] and before[index] < objective.numFulfilled then
 				C_Timer.After(SETTLE_SECONDS, function()
 					Learn(questID, index, objective.numFulfilled)
-					refreshLater()
+					ns.RefreshLater()
 				end)
 			end
 			short = short or not objective.finished
@@ -504,7 +503,7 @@ local function ReadHandIn()
 		if not quest[item] and want.rev then ns.share:Forget(want) end
 	end
 	named[questID] = nil -- the window's answer beats a name's
-	ns.RefreshMarks()
+	ns.RefreshLater()
 end
 
 -- Forgets every drop learned or heard for a sold item, and withdraws what this account sent of it. A hand-in's answer
@@ -545,8 +544,7 @@ local function ReadVendor()
 	end
 	if culled then
 		ForgetSold()
-		ns.ReadDrops()
-		ns.RefreshMarks()
+		ns.RefreshLater()
 	end
 end
 

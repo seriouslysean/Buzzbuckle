@@ -327,8 +327,9 @@ function ns.RefreshMarks()
 	ns.UpdateTarget()
 end
 
--- A quest change fires several events in a burst: read every shown plate once, on the next frame.
-local refreshLater = toolkit:Coalesce(ns.module, ns.RefreshMarks, nil, "quest refresh")
+-- A quest change fires several events in a burst: read every shown plate once, on the next frame. Every refresh an event
+-- asks for comes through here.
+ns.RefreshLater = toolkit:Coalesce(ns.module, ns.RefreshMarks, nil, "quest refresh")
 
 -- A target that dies stays targeted with no target change.
 local function TargetHealth()
@@ -349,12 +350,12 @@ end
 
 -- Blizzard resizes the plates already up on these two settings (Blizzard_NamePlates.lua, optionCVars).
 local function SettingChanged(name)
-	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then refreshLater() end
+	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then ns.RefreshLater() end
 end
 
 -- The client sends this for other units too. Blizzard's quest log checks the unit itself (QuestMapFrame.lua).
 local function QuestLogChanged(unit)
-	if unit == "player" or (ns.db.markFriends ~= false and unit:find("^party%d")) then refreshLater() end
+	if unit == "player" or (ns.db.markFriends ~= false and unit:find("^party%d")) then ns.RefreshLater() end
 end
 
 toolkit:EventFrame(ns.module, {
@@ -369,10 +370,10 @@ toolkit:EventFrame(ns.module, {
 		ns.UpdateTarget()
 	end,
 	UNIT_QUEST_LOG_CHANGED = QuestLogChanged,
-	GROUP_ROSTER_UPDATE = refreshLater,
-	QUEST_LOG_UPDATE = refreshLater,
+	GROUP_ROSTER_UPDATE = ns.RefreshLater,
+	QUEST_LOG_UPDATE = ns.RefreshLater,
 	-- A reload keeps the target and fires no target change.
-	PLAYER_ENTERING_WORLD = refreshLater,
+	PLAYER_ENTERING_WORLD = ns.RefreshLater,
 	UNIT_HEALTH = TargetHealth,
 }, { unit = { UNIT_HEALTH = "target" } })
 
