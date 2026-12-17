@@ -1060,7 +1060,14 @@ end
 -- 2. The embedded library: no XML, and the same file as the toolkit's own checkout when one sits beside the addon.
 local listing = assert(io.popen('find "' .. kitDir .. '" -name "*.xml"')):read("*a")
 check("the embedded kit has no XML", listing == "")
-local toolkitCheckout = addonDir .. "/../JigBoltgripToolkit"
+-- Beside the main clone, which git names even from a worktree inside it (.claude/worktrees/<name>, decision 0131).
+local function CloneRoot(dir)
+	local pipe = io.popen(('git -C %q rev-parse --path-format=absolute --git-common-dir 2>/dev/null'):format(dir))
+	local common = pipe and pipe:read("*l")
+	if pipe then pipe:close() end
+	return common and common:match("^(.*)/%.git$") or dir
+end
+local toolkitCheckout = CloneRoot(addonDir) .. "/../JigBoltgripToolkit"
 -- The embedded tests folder holds these shared files only: a stray copy is checked by nothing and goes stale.
 local SHARED = { "stubs.lua", "conformance.lua", "module-check.sh", "check-steps.sh", "deploy-deck.sh", "agents-opening.md",
 	"deprecated.lua", "globalstrings.lua", "clientapi.lua", "listing.lua" }
