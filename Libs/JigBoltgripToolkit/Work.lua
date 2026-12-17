@@ -17,7 +17,7 @@ do
 		"Find it in Options, then %s, %s, %s.",
 		"Open the options", "Saved data is from a newer version of %s; it was left unchanged.",
 		"Saved data for %s could not be read; it was set aside and started again.",
-		"Self Found", "Public", "Short range.", "Medium range.", "Long range.", "Solo Self Found", "Close range.",
+		"Self Found", "Short range.", "Medium range.",
 		"Also tracks what your party, guild and friends find.", "Boltgrip's %s %s.",
 	}) do
 		english[text] = true
@@ -539,29 +539,27 @@ local function DeviceLine()
 end
 
 -- Memory as Blizzard's AddOns list reads it (AddonList.lua: UpdateAddOnMemoryUsage, then GetAddOnMemoryUsage), at logout,
--- and in a working build once MEMORY_SETTLE_SECONDS after login too, so a session's growth shows. The reading walks every
--- addon in one frame, so a tester build takes none in play (docs/decisions/0118).
+-- and in a working build MEMORY_SETTLE_SECONDS after login and every MEMORY_EVERY_SECONDS outside a fight too, so a
+-- session's growth shows. The reading walks every addon in one frame, so a tester build takes none in play
+-- (docs/decisions/0118, 0130).
 local MEMORY_SETTLE_SECONDS = 10
+local MEMORY_EVERY_SECONDS = 600
+-- A walk this recent serves every module's tick, so each round makes one walk however many modules tick.
+local MEMORY_SHARED_SECONDS = 60
 local memoryAtLogin = {}
 
 local function OwnMemory(addon)
 	return GetAddOnMemoryUsage and GetAddOnMemoryUsage(addon) or nil
 end
 
-local function SampleMemoryAtLogin(module)
-	if UpdateAddOnMemoryUsage and not module.tester then
-		local started = debugprofilestop()
-		-- Only the module that made the walk times it: the others' calls in that frame cost nothing.
-		if core:UpdateMemory() then
-			local ms = debugprofilestop() - started
-			work:TimeMs(module, "memory reading", ms)
-			work:FrameWork(module, "memory reading", ms)
-		end
-		memoryAtLogin[module.addon] = OwnMemory(module.addon)
+local function TimedMemoryWalk(module, fresh)
+	local started = debugprofilestop()
+	-- Only the module that made the walk times it: the others' calls cost nothing.
+	if core:UpdateMemory(fresh) then
+		local ms = debugprofilestop() - started
+		work:TimeMs(module, "memory reading", ms)
+		work:FrameWork(module, "memory reading", ms)
 	end
-	-- The game's profiler runs on through a reload, so this reading less the session header's is the login's work.
-	local cpu = ProfilerLine(module.addon)
-	if cpu then core:Log(module, cpu) end
 end
 
 local function MemoryLine(addon)
@@ -570,6 +568,25 @@ local function MemoryLine(addon)
 	return core.LogLine("memory", "own_kb", math.floor(now + 0.5), "login_kb", start and math.floor(start + 0.5),
 		"login_after_s", start and MEMORY_SETTLE_SECONDS, "growth_kb", start and math.floor(now - start + 0.5),
 		"all_lua_mb", collectgarbage("count") / 1024)
+end
+
+-- A fight's frames are where a stutter costs most, so a round that falls in one is skipped.
+local function SampleMemoryInPlay(module)
+	if InCombatLockdown() then return end
+	TimedMemoryWalk(module, MEMORY_SHARED_SECONDS)
+	local line = MemoryLine(module.addon)
+	if line then core:Log(module, line) end
+end
+
+local function SampleMemoryAtLogin(module)
+	if UpdateAddOnMemoryUsage and not module.tester then
+		TimedMemoryWalk(module)
+		memoryAtLogin[module.addon] = OwnMemory(module.addon)
+		C_Timer.NewTicker(MEMORY_EVERY_SECONDS, function() SampleMemoryInPlay(module) end)
+	end
+	-- The game's profiler runs on through a reload, so this reading less the session header's is the login's work.
+	local cpu = ProfilerLine(module.addon)
+	if cpu then core:Log(module, cpu) end
 end
 
 local function WriteTimings(module)
@@ -1101,14 +1118,12 @@ end
 -- The module gives its own whole sentences, since a sentence built around a slotted word cannot be
 -- translated well.
 
--- Solo is below Self Found: this character alone, where Self Found is every character of the player's.
-work.SOURCE_LEVEL = { SOLO = 0, SELF = 1, FRIENDS = 2, PUBLIC = 3 }
+-- Two levels, both sharing: Self Found shows only the player's own finds, Friends adds what others send (decision 0126).
+work.SOURCE_LEVEL = { SELF = 1, FRIENDS = 2 }
 local SOURCE_CHOICES = {
-	{ value = 0, name = L["Solo Self Found"], opening = L["Close range."], text = function(spec) return spec.solo end },
 	{ value = 1, name = L["Self Found"], opening = L["Short range."], text = function(spec) return spec.self end },
 	{ value = 2, name = FRIENDS, opening = L["Medium range."],
 		text = function(spec) return spec.friends and L["Also tracks what your party, guild and friends find."] end },
-	{ value = 3, name = L["Public"], opening = L["Long range."], text = function(spec) return spec.public end },
 }
 
 -- Values from here are marked, so BuildOptions can refuse source choices built by hand.
@@ -1139,7 +1154,7 @@ end
 -- spec: SourceChoices' fields, label ("Track Recipes From"), shareTooltip, shareNote and onChange.
 function work:SourceRows(module, options, spec)
 	local choices = self:SourceChoices(spec)
-	-- A saved level the module does not offer (Public, while no data ships) becomes the nearest one below it that it does.
+	-- A saved level the module does not offer becomes the nearest one below it that it does, or the lowest offered.
 	if type(options.sourceLevel) == "number" then
 		local nearest = choices[1].value
 		for _, choice in ipairs(choices) do
