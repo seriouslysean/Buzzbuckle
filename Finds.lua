@@ -54,21 +54,24 @@ ns.share = toolkit:NewShare(ns.module, {
 	merge = function(rows)
 		local changed = false
 		for _, row in ipairs(rows) do
-			local quest = ns.db.shared[row.q] or {}
-			local want = quest[row.i]
-			if not want then
-				want = { need = row.n, sure = row.s or nil, creatures = {} }
-				ns.db.shared[row.q], quest[row.i] = quest, want
-				changed = true
-				if not (ns.db.learned.quests[row.q] or {})[row.i] then heard = heard + 1 end
-			elseif row.s and not want.sure then
-				want.need, want.sure, changed = row.n, true, true
-			end
-			local held = 0
-			for _ in pairs(want.creatures) do held = held + 1 end
-			for _, creature in ipairs(row.c) do
-				if not want.creatures[creature] and held < MAX_CREATURES then
-					want.creatures[creature], held, changed = true, held + 1, true
+			-- A vendor sells it, so a drop of it is no clue (Drops.lua, Ordinary).
+			if not ns.db.sold[row.i] then
+				local quest = ns.db.shared[row.q] or {}
+				local want = quest[row.i]
+				if not want then
+					want = { need = row.n, sure = row.s or nil, creatures = {} }
+					ns.db.shared[row.q], quest[row.i] = quest, want
+					changed = true
+					if not (ns.db.learned.quests[row.q] or {})[row.i] then heard = heard + 1 end
+				elseif row.s and not want.sure then
+					want.need, want.sure, changed = row.n, true, true
+				end
+				local held = 0
+				for _ in pairs(want.creatures) do held = held + 1 end
+				for _, creature in ipairs(row.c) do
+					if not want.creatures[creature] and held < MAX_CREATURES then
+						want.creatures[creature], held, changed = true, held + 1, true
+					end
 				end
 			end
 		end

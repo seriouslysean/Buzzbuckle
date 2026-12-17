@@ -10,7 +10,8 @@ The order is the game's own data, then the seed, then play ("infer as much as po
 - Learned: `BuzzbuckleDB.learned`, account-wide, what play showed and the seed lacks.
   - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `build` the client build that last taught it.
   - `items[item ID][creature ID]`: how many bodies gave it.
-- Both hold IDs and counts only.
+- Sold: `BuzzbuckleDB.sold[item ID]`, account-wide, every item an opened vendor listed. Its learned and heard drops are deleted, and it is never learned, marked or sent again.
+- All three hold IDs and counts only.
 - Ship, save and share no names: they are localized ("it has to be ids only due to localization", 2026-12-12).
 
 ## How it learns

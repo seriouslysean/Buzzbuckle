@@ -162,10 +162,11 @@ end
 local SeedCreatures = ns.SeedCreatures
 
 -- The client links a quest-bound item, and a few others, to their mobs itself, and cloth drops everywhere, so none is saved.
+-- A vendor sells the rest of what a quest means to be bought, and those drop thinly from hundreds of kinds of mob.
 -- An item the client has not loaded yet has no binding to read, so it waits for the next read.
 local function Ordinary(item)
 	local bind = select(14, C_Item.GetItemInfo(item))
-	return bind ~= nil and bind ~= Enum.ItemBind.Quest and not seed.common[item]
+	return bind ~= nil and bind ~= Enum.ItemBind.Quest and not seed.common[item] and not ns.db.sold[item]
 end
 
 -- The items to trust for a quest beyond the seed's. The hand-in window lists them for certain, and then they are the only
@@ -352,7 +353,7 @@ end
 local function NeedItems(wants, short, heard)
 	for item, count in pairs(wants) do
 		known[item] = true
-		if short and C_Item.GetItemCount(item) < count then
+		if short and not ns.db.sold[item] and C_Item.GetItemCount(item) < count then
 			shortItems[item] = true
 			for creature in pairs(SeedCreatures(item)) do needed[creature] = true end
 			for creature in pairs(ns.db.learned.items[item] or {}) do needed[creature] = true end
@@ -487,7 +488,44 @@ local function ReadHandIn()
 	ns.RefreshMarks()
 end
 
+-- Forgets every drop learned or heard for an item, and withdraws what this account sent of it.
+local function Forget(item)
+	ns.db.learned.items[item] = nil
+	for questID, quest in pairs(ns.db.learned.quests) do
+		local want = quest[item]
+		if want then
+			if want.rev then ns.share:Forget(want) end
+			quest[item] = nil
+			if not next(quest) then ns.db.learned.quests[questID] = nil end
+		end
+	end
+	for questID, quest in pairs(ns.db.shared) do
+		quest[item] = nil
+		if not next(quest) then ns.db.shared[questID] = nil end
+	end
+end
+
+-- The open vendor's goods, from the game. Each one new here is culled from what play and friends taught.
+local function ReadVendor()
+	local culled = false
+	for index = 1, GetMerchantNumItems() do
+		local item = GetMerchantItemID(index)
+		if item and not ns.db.sold[item] then
+			ns.db.sold[item], culled = true, true
+			local held = ns.db.learned.items[item] ~= nil
+			Forget(item)
+			-- question vendor cull: which quest items does a vendor sell, and did play learn drops for any?
+			toolkit:Trace(ns.module, "vendor cull", "item", item, "had_learned", held, "seeded", next(SeedCreatures(item)) ~= nil)
+		end
+	end
+	if culled then
+		ns.ReadDrops()
+		ns.RefreshMarks()
+	end
+end
+
 toolkit:EventFrame(ns.module, {
+	MERCHANT_SHOW = ReadVendor,
 	LOOT_READY = ReadLoot,
 	LOOT_OPENED = ReadLoot,
 	PLAYER_ENTERING_WORLD = FindKnown,
@@ -497,8 +535,9 @@ toolkit:EventFrame(ns.module, {
 	QUEST_ITEM_UPDATE = ReadHandIn,
 })
 
--- What a newer seed covers leaves the saved data, except what a hand-in window named.
+-- What a newer seed covers leaves the saved data, except what a hand-in window named. A sold item leaves it whole.
 function ns.PruneLearned()
+	for item in pairs(ns.db.sold) do Forget(item) end
 	local learned = ns.db.learned
 	for item, creatures in pairs(learned.items) do
 		for creature in pairs(SeedCreatures(item)) do creatures[creature] = nil end

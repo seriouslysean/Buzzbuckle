@@ -17,7 +17,7 @@ migrations[2], migrations[3] = ClearLearned, ClearLearned
 -- Saved data is read here only, once the game has loaded it: the kit runs the migrations (one function per
 -- schema step, in order) and fills the defaults.
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
-	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 3, migrations = migrations, defaults = { learned = { quests = {}, items = {} }, shared = {} } })
+	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 3, migrations = migrations, defaults = { learned = { quests = {}, items = {} }, shared = {}, sold = {} } })
 	ns.PruneLearned()
 	ns.InitFinds()
 	local started = ns.Perf and debugprofilestop()
