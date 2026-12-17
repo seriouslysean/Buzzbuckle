@@ -1,11 +1,38 @@
 # Development
 
+## Setup
+
+- Turn on the pre-push hook once per clone: `git config core.hooksPath .githooks`.
+- Link a worktree, never the main clone, into the client's `AddOns` folder as `Buzzbuckle`, and `/reload` after each change.
+- In a linked worktree also run `git config core.fileMode false`. The launcher changes file modes through the link.
+
+## Checks
+
+- `scripts/check` runs the toolkit's shared module check. The pre-push hook and CI run the same.
+- `tests/share_spec.lua` loads the addon's real files on the kit's stand-in client. Each spec names the bug or contract it guards.
+
+## Steam Deck
+
+- `scripts/deploy-deck` runs the checks and copies the working build to the Deck's `AddOns` folder over SSH, stamped with the copy's time and commit.
+- Run it from a folder named `Buzzbuckle`. The copy takes the folder's name.
+
+## Development commands
+
+- `/buzzbuckle help` lists them. A tagged build has none.
+- `/boltgrip log` shows each addon's run, `log all` every addon's lines, and `log clear` empties them. The log is written at `/reload` or logout.
+
+## Working build
+
+- `Troubleshooting.lua` sits in a debug block, and so do the traces in `Drops.lua` and `Marks.lua`. A checkout runs all of it.
+- A tagged build is a tester build (toolkit `docs/rules.md`, "Tester build"). It keeps the `target mark` line (`module.testerKeep`) and the kit's `state` line.
+- Each question a trace answers is named at the top of `Troubleshooting.lua`.
+
 ## Quest drops
 
-Regenerate `Data/QuestDrops.lua` with `tools/quest_drops.py`; never edit it by hand.
+Regenerate `Data/QuestDrops.lua` with `tools/quest_drops.py`. Never edit it by hand.
 
-1. Download the input its docstring names; never commit it. Current one: cmangos classic-db commit 28ef625.
-2. Run `tools/quest_drops.py <classicdb.sql.gz>`.
+1. Download the input its docstring names, cmangos classic-db commit 28ef625. Never commit it.
+2. Run `tools/quest_drops.py <classicdb.sql.gz>`. Add `--allow-changes` when rows are meant to change.
 
 ## Which rows the game covers
 
@@ -23,7 +50,7 @@ Three other places do not name the quest of an ordinary item. Do not log them ag
 
 Keep the answers in `CLIENT_NAMES` and `NO_QUEST` in `tools/quest_drops.py`.
 
-- Eleven more items have entries for at least some of their mobs. Keep them until seen in game.
+- Eleven more items have entries for at least some of their mobs. No game answer for them is seen yet.
 - On a client update, empty both sets, regenerate and deploy before the sweep. It asks only for what the list holds.
 
 Read both from the client's cache, with no need to have the quest.
