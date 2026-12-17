@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Buzzbuckle
-## Notes: Marks the mobs your active quests still need.
+## Notes: Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and lets you know.
 ## Category: Jig Boltgrip's Toolkit
 ## Author: Jig Boltgrip
 ## Version: @project-version@
