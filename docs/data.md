@@ -26,7 +26,7 @@ A creature drops an item.
 
 A quest wants an item.
 
-1. When a quest's item count rises, wait a second for the bags to catch up. Then take the item looted in the last 3 seconds that the bags now hold exactly as many of.
+1. When a quest's item count rises, wait a second for the bags to catch up. Then take the item looted or taken from the window in the last 3 seconds that the bags now hold exactly as many of.
 2. Learn nothing when two items match. A later drop tells them apart.
    - Count a body once for each quest and item. Drop a match when its one loot also fits another objective. Start again when a later loot fits another objective.
 3. When an objective has matched several items, use the one seen most. Use none on a tie.

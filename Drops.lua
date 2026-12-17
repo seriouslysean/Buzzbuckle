@@ -11,6 +11,7 @@ local known = {} -- item ID to true, for every item the active quests are known 
 local shortItems = {} -- item ID to true, for the known items the bags still hold too few of
 local progress = {} -- quest ID to each item objective's count, as last read
 local looted = {} -- item ID to when it was last looted and its bodies, as GUID to creature ID
+local slotItems = {} -- the open loot window's slot to its item, so taking it by hand stamps the time again
 local counted = {} -- body GUID and item ID to true: a window is read more than once
 local matched = {} -- quest ID, item ID and body GUID to true: one loot is evidence for a quest once
 local named = {} -- quest ID to each objective's items and how many, found by the client's own names for them
@@ -432,10 +433,12 @@ end
 local function ReadLoot()
 	if ns.db.enabled == false then return end
 	local now = GetTime()
+	wipe(slotItems)
 	for slot = 1, GetNumLootItems() do
 		local link = GetLootSlotLink(slot)
 		local item = toolkit.Readable(link) and C_Item.GetItemInfoInstant(link)
 		if item then
+			slotItems[slot] = item
 			-- Bodies looted in a row open the next window before the first one's count rises, so its items are kept.
 			local loot = looted[item]
 			if not loot or now - loot.at > LOOT_SECONDS then loot = { bodies = {} } end
@@ -457,6 +460,12 @@ local function ReadLoot()
 			end
 		end
 	end
+end
+
+-- An item taken by hand leaves the window later than it opened, and its count rises only then.
+local function TakeLoot(slot)
+	local loot = looted[slotItems[slot]]
+	if loot then loot.at = GetTime() end
 end
 
 -- The hand-in window lists a quest's items by ID, the one place the client does, so it settles every match by count. One
@@ -545,6 +554,7 @@ toolkit:EventFrame(ns.module, {
 	MERCHANT_SHOW = ReadVendor,
 	LOOT_READY = ReadLoot,
 	LOOT_OPENED = ReadLoot,
+	LOOT_SLOT_CLEARED = TakeLoot,
 	PLAYER_ENTERING_WORLD = FindKnown,
 	QUEST_ACCEPTED = Remember,
 	QUEST_WATCH_UPDATE = Remember,
