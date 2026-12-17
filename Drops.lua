@@ -542,6 +542,7 @@ end
 -- The open vendor's goods, from the game. Each one new here is culled from what play and friends taught. A limited
 -- supply runs out, so what it carries stays marked (docs/design.md). Blizzard's merchant window counts a stock above 0 and greys one of 0 as sold out, so unlimited reads below 0 (`MerchantFrame.lua`).
 local function ReadVendor()
+	if ns.db.enabled == false then return end
 	local culled = false
 	for index = 1, GetMerchantNumItems() do
 		local item, info = GetMerchantItemID(index), C_MerchantFrame.GetItemInfo(index)

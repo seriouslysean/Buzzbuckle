@@ -16,9 +16,9 @@ function ns.InitSettings()
 		self = L["Tracks only the quest drops you find yourself."], friends = true, onChange = ns.RefreshMarks,
 		shareTooltip = L["Party, guild and friends with Buzzbuckle get your finds and can tell your characters are linked."] })
 	local sections = {
-		{ heading = GENERAL, place = "features", rows = {
+		{ place = "lead", rows = {
 			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = Enabled,
-				tooltip = L["Display a small mark on enemies and NPCs your active quests still need."] },
+				tooltip = L["Turns Buzzbuckle on or off. Off also stops learning and sharing quest drops."] },
 			{ kind = "checkbox", key = "markPlates", label = L["Show Marks on Nameplates"], default = true, under = "enabled",
 				onChange = ns.RefreshMarks, tooltip = L["Display the mark to the left of the health bar on nameplates."] },
 			{ kind = "checkbox", key = "markPortrait", label = L["Show Mark on Target Portrait"], default = true, under = "enabled",
@@ -28,7 +28,7 @@ function ns.InitSettings()
 			{ kind = "checkbox", key = "chatAlerts", label = L["Show Chat Alerts"], default = true, under = "enabled",
 				tooltip = L["Display a message in chat for new quest drops you or your friends find."] },
 		} },
-		{ heading = L["Quest Drops"], place = "sources", rows = { level } },
+		{ heading = L["Quest Drop Sources"], place = "sources", rows = { level } },
 	}
 	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
