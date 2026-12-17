@@ -8,6 +8,7 @@ local seed = ns.QUEST_DROPS
 local active = {} -- quest ID to true, for the quests in the log
 local needed = {} -- creature ID to true, for the items still short
 local known = {} -- item ID to true, for every item the active quests are known to want
+local shortItems = {} -- item ID to true, for the known items the bags still hold too few of
 local progress = {} -- quest ID to each item objective's count, as last read
 local looted = {} -- item ID to when it was last looted and its bodies, as GUID to creature ID
 local counted = {} -- body GUID and item ID to true: a window is read more than once
@@ -205,7 +206,7 @@ local function Announce(item, guid)
 end
 
 -- The loot window names the item and the body it came from, so this is a fact, whatever quest wants the item. wanted is
--- whether a quest is known to.
+-- whether an active quest still needs more of it, so a finished objective never sends a line.
 local function Credit(item, guid, creature, wanted)
 	local key = guid .. ":" .. item
 	if counted[key] or not Ordinary(item) or SeedCreatures(item)[creature] then return end
@@ -217,7 +218,7 @@ local function Credit(item, guid, creature, wanted)
 	creatures[creature] = (creatures[creature] or 0) + 1
 	if new then ns.OfferItem(item) end
 	-- question drop learned: which mobs does play teach for an item, and how often does each drop it?
-	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature])
+	toolkit:Trace(ns.module, "drop learned", "item", item, "creature", creature, "seen", creatures[creature], "wanted", wanted)
 end
 
 -- An item new to the client has no binding to read until it loads, and its loot is seen once, so the read waits for it.
@@ -352,6 +353,7 @@ local function NeedItems(wants, short, heard)
 	for item, count in pairs(wants) do
 		known[item] = true
 		if short and C_Item.GetItemCount(item) < count then
+			shortItems[item] = true
 			for creature in pairs(SeedCreatures(item)) do needed[creature] = true end
 			for creature in pairs(ns.db.learned.items[item] or {}) do needed[creature] = true end
 			for creature in pairs(heard[item] and heard[item].creatures or {}) do needed[creature] = true end
@@ -364,6 +366,7 @@ function ns.ReadDrops()
 	if ns.db.enabled == false then return wipe(progress) end
 	wipe(needed)
 	wipe(known)
+	wipe(shortItems)
 	local listening = toolkit.TakesFriends(ns.db)
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
@@ -438,7 +441,7 @@ local function ReadLoot()
 				local kind, id = toolkit.GUID(sources[index])
 				if id and (kind == "Creature" or kind == "Vehicle") then
 					loot.bodies[sources[index]] = id
-					if known[item] then WhenLoaded(item, function() Credit(item, sources[index], id, true) end) end
+					if known[item] then WhenLoaded(item, function() Credit(item, sources[index], id, shortItems[item] == true) end) end
 				end
 			end
 		end
