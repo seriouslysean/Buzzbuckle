@@ -442,7 +442,11 @@ local function ReadLoot()
 				local kind, id = toolkit.GUID(sources[index])
 				if id and (kind == "Creature" or kind == "Vehicle") then
 					loot.bodies[sources[index]] = id
-					if known[item] then WhenLoaded(item, function() Credit(item, sources[index], id, shortItems[item] == true) end) end
+					if known[item] then
+						-- Read now: the bag count can rise and close the objective before the item loads.
+						local wanted = shortItems[item] == true
+						WhenLoaded(item, function() Credit(item, sources[index], id, wanted) end)
+					end
 				end
 			end
 		end
@@ -488,14 +492,15 @@ local function ReadHandIn()
 	ns.RefreshMarks()
 end
 
--- Forgets every drop learned or heard for an item, and withdraws what this account sent of it.
+-- Forgets every drop learned or heard for an item, and withdraws what this account sent of it. A hand-in's answer stays,
+-- since it is what stops a later match by count from guessing another item for the objective.
 local function Forget(item)
 	ns.db.learned.items[item] = nil
 	for questID, quest in pairs(ns.db.learned.quests) do
 		local want = quest[item]
 		if want then
 			if want.rev then ns.share:Forget(want) end
-			quest[item] = nil
+			if not want.sure then quest[item] = nil end
 			if not next(quest) then ns.db.learned.quests[questID] = nil end
 		end
 	end
