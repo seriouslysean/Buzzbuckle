@@ -8,8 +8,7 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 
 ## Features
 
-- Shows which enemies and NPCs your quests still need, beside their nameplate
-- Shows the same on your target's portrait
+- Shows which enemies and NPCs your quests still need, on their nameplate and your target's portrait
 - Tells you whether to attack, loot or use
 - Shows a fainter hint for what only your party needs
 - Knows quest drops the game doesn't tell you about
