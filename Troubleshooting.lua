@@ -325,6 +325,26 @@ if not toolkit.IsTester(ns.module) then
 		description = "Ask the game about every quest and mob on the drop list" })
 end
 
+-- Test Icon shows one icon on every mob and NPC that can be marked, quest or not, so a size or spot can be checked
+-- anywhere. Party is the faded sword of a party member's need.
+local function TestIcon(value)
+	ns.RefreshMarks()
+	toolkit:Trace(ns.module, "test icon", "kind", value)
+end
+if not toolkit.IsTester(ns.module) then
+	ns.testIconSection = { heading = "Working Build", place = "features", rows = {
+		{ kind = "choice", key = "testIcon", label = "Test Icon", default = "off", onChange = TestIcon,
+			tooltip = "Show one icon on every mob and NPC, quest or not.", values = {
+				{ value = "off", label = "Off" },
+				{ value = "kill", label = "Sword" },
+				{ value = "loot", label = "Pouch" },
+				{ value = "use", label = "Gear" },
+				{ value = "unsure", label = "Exclamation" },
+				{ value = "party", label = "Party" },
+			} },
+	} }
+end
+
 -- question item facts: does anything the client says about an item tell one a vendor sells from a drop, so the sold list
 -- could go? Vendor lines are the known sold, loot lines the rest, each item once a session. Does an unlimited stock read below 0?
 local factsSeen = {}

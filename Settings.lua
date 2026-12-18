@@ -30,6 +30,9 @@ function ns.InitSettings()
 		} },
 		{ heading = L["Quest Drop Sources"], place = "sources", rows = { level } },
 	}
+	--@debug@
+	if ns.testIconSection then table.insert(sections, ns.testIconSection) end -- Troubleshooting.lua
+	--@end-debug@
 	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
 	toolkit:FinishModule(module)

@@ -225,6 +225,13 @@ end
 local function Wanted(unit, place)
 	if ns.db.enabled == false or ns.db[place] == false then return false, nil, nil, "off" end
 	if not Markable(unit) then return false end
+	--@debug@
+	local test = ns.db.testIcon
+	if test and test ~= "off" and not toolkit.IsTester(ns.module) then
+		if test == "party" then return true, "kill", true, "test" end
+		return true, test, nil, "test"
+	end
+	--@end-debug@
 	local need, source, kind, friend = ns.Need(unit)
 	if not need then return false, nil, nil, "not_needed", source end
 	kind = ActionKind(unit, kind)
