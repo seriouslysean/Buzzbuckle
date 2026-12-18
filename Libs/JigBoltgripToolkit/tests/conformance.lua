@@ -1227,7 +1227,11 @@ check(("the TOC file is named for its Title without spaces (%s.toc)"):format((ti
 	addonName == title:gsub("%s", ""), ("%s.toc has the Title %q"):format(addonName, title))
 local fields = {}
 for _, field in ipairs({ { "Title", "." }, { "Notes", "." }, { "Author", "." }, { "Category", "^Jig Boltgrip's Toolkit$" },
-	{ "Version", "^@project%-version@$" }, { "X-License", "^GPL%-3%.0$" } }) do
+	{ "Version", "^@project%-version@$" }, { "X-License", "^GPL%-3%.0$" },
+	-- The game's addon menu lists the module through the core's one set of functions (tools/sync-modules.sh writes them).
+	{ "AddonCompartmentFunc", "^JigBoltgripToolkit_OnAddonCompartmentClick$" },
+	{ "AddonCompartmentFuncOnEnter", "^JigBoltgripToolkit_OnAddonCompartmentEnter$" },
+	{ "AddonCompartmentFuncOnLeave", "^JigBoltgripToolkit_OnAddonCompartmentLeave$" } }) do
 	local value = tocText:match("## " .. field[1]:gsub("%-", "%%-") .. ":%s*([^\r\n]*)")
 	if not (value and value:find(field[2])) then fields[#fields + 1] = field[1] end
 end

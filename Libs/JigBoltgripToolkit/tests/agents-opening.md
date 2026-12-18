@@ -12,8 +12,7 @@ Check.
 - Run `scripts/check` before every push. It runs everything CI runs.
 - Turn the hook on once per clone with `git config core.hooksPath .githooks`.
 - Never skip the hook.
-- Link a worktree into the game's `AddOns` folder, never the main clone.
-- Set `git config core.fileMode false` in a checkout symlinked into the game's `AddOns` folder.
+- Copy a build into the game with `scripts/deploy-deck` or `scripts/deploy-mac`, never a link.
 - Give a new script its bit with `git update-index --chmod=+x`.
 
 Build.

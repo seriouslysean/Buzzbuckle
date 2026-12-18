@@ -324,6 +324,8 @@ function work:RegisterModule(addonName, class)
 	module.title, module.notes = C_AddOns.GetAddOnMetadata(addonName, "Title"), C_AddOns.GetAddOnMetadata(addonName, "Notes")
 	module.class = class or module.class
 	module = core:RegisterModule(module)
+	-- The core's addon menu handler opens the page through this, since the core calls only its own code.
+	module.openOptions = function() work:OpenOptions(module) end
 	self.records[addonName] = module
 	module.class = class or module.class
 	return module

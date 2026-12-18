@@ -6,7 +6,7 @@
 
 -- The module record's fields this file reads: addon, title, short, workingSection, tester, once, state and stateCVars. It
 -- writes category and layout (RegisterModule). A field it reads is part of the contract between the files.
-local MAJOR, MINOR = "JigBoltgripToolkit-2.0", 153
+local MAJOR, MINOR = "JigBoltgripToolkit-2.0", 154
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then
 	return
@@ -1070,4 +1070,30 @@ SlashCmdList.BOLTGRIP = function(message)
 		end
 	end
 	lib:PrintBlock(lib.title .. ": /boltgrip <module> <command>", rows)
+end
+
+-- The game's addon menu calls the functions a TOC names, with the addon's name first, and runs them insecurely
+-- (Blizzard_Minimap/Mainline/AddonCompartment.lua). Every module's TOC names these three, so one set serves them all.
+local function MenuModule(addon)
+	for _, module in ipairs(lib.modules) do
+		if module.addon == addon then return module end
+	end
+end
+
+-- A press opens only the module's own options page, out of combat.
+function JigBoltgripToolkit_OnAddonCompartmentClick(addon)
+	local module = MenuModule(addon)
+	if module and module.openOptions and not InCombatLockdown() then module.openOptions() end
+end
+
+function JigBoltgripToolkit_OnAddonCompartmentEnter(addon, button)
+	local module = MenuModule(addon)
+	if not module then return end
+	GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+	GameTooltip_SetTitle(GameTooltip, module.title)
+	GameTooltip:Show()
+end
+
+function JigBoltgripToolkit_OnAddonCompartmentLeave()
+	GameTooltip_Hide()
 end
