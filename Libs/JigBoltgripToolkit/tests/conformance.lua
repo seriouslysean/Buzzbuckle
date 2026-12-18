@@ -1088,7 +1088,7 @@ local function CloneRoot(dir)
 end
 local toolkitCheckout = CloneRoot(addonDir) .. "/../JigBoltgripToolkit"
 -- The embedded tests folder holds these shared files only: a stray copy is checked by nothing and goes stale.
-local SHARED = { "stubs.lua", "conformance.lua", "module-check.sh", "check-steps.sh", "deploy-deck.sh", "agents-opening.md",
+local SHARED = { "stubs.lua", "conformance.lua", "module-check.sh", "check-steps.sh", "deploy.sh", "deploy-deck.sh", "agents-opening.md",
 	"deprecated.lua", "globalstrings.lua", "clientapi.lua", "listing.lua" }
 local embedded, strays = { unpack(KIT_FILES) }, {}
 for _, name in ipairs(SHARED) do
@@ -1135,11 +1135,13 @@ for _, file in ipairs(embedded) do
 		if Read(toolkitCheckout .. "/" .. file) ~= theirs then ahead = true end
 	end
 end
--- The Deck copy is the kit's for every module, so builds are copied and labeled one way: scripts/deploy-deck is the skeleton's.
-local deploy = compared and Pinned("skeleton/scripts/deploy-deck")
-if deploy then
-	check("scripts/deploy-deck is the toolkit skeleton's", Read(addonDir .. "/scripts/deploy-deck") == deploy)
-	if Read(toolkitCheckout .. "/skeleton/scripts/deploy-deck") ~= deploy then ahead = true end
+-- The Deck and Mac copies are the kit's for every module, so builds are copied and labeled one way: the scripts are the skeleton's.
+for _, script in ipairs({ "scripts/deploy-deck", "scripts/deploy-mac" }) do
+	local deploy = compared and Pinned("skeleton/" .. script)
+	if deploy then
+		check(script .. " is the toolkit skeleton's", Read(addonDir .. "/" .. script) == deploy)
+		if Read(toolkitCheckout .. "/skeleton/" .. script) ~= deploy then ahead = true end
+	end
 end
 -- A newer kit is no fault of the module: it takes it with the kit's tools/sync-modules.sh when it is ready.
 if ahead then
@@ -1208,7 +1210,8 @@ Tracked("no tracked file holds another addon's name", PROSE_FILES .. ' ".luachec
 -- (docs/rules.md, "Repository"). A module with no license file, icon or CI passed every other check.
 local missing = {}
 for _, file in ipairs({ "LICENSE", "README.md", "AGENTS.md", "CLAUDE.md", ".gitignore", ".editorconfig", ".pkgmeta", ".luacheckrc",
-	".busted", ".github/workflows/ci.yml", ".githooks/pre-push", "scripts/check", "scripts/deploy-deck" }) do
+	".busted", ".github/workflows/ci.yml", ".githooks/pre-push", "scripts/check", "scripts/deploy-deck",
+	"scripts/deploy-mac" }) do
 	if not Read(addonDir .. "/" .. file) then missing[#missing + 1] = file end
 end
 check("the repository has every root file", #missing == 0, table.concat(missing, ", "))

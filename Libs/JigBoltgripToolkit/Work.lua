@@ -590,6 +590,7 @@ local function SampleMemoryAtLogin(module)
 end
 
 local function WriteTimings(module)
+	work:FlushEvents(module)
 	-- A zone held at logout has nothing of the session after it.
 	core:DropContext(module)
 	core:UpdateMemory()
@@ -742,9 +743,18 @@ function work.CountList(counts)
 	return table.concat(list, ",")
 end
 
--- Every event a module's frames receive, counted and written once a second as one line, so the log shows what fired
--- around a problem without each handler tracing it.
+-- Every event a module's frames receive, counted and written as one line every 10 seconds, so the log shows what fired
+-- around a problem without each handler tracing it. Every name and count is kept; a line a second filled most of the
+-- log (cairn:tppeg). Logout writes what is left.
+local EVENT_SECONDS = 10
 work.eventCounts = {}
+function work:FlushEvents(module)
+	local state = self.eventCounts[module.addon]
+	if not state or not next(state.counts) then return end
+	local list = work.CountList(state.counts)
+	state.counts = {}
+	work:Trace(module, "events", "names", list)
+end
 function work:CountEvent(module, event)
 	if not core:IsLogging(module) or module.tester then return end
 	local state = self.eventCounts[module.addon]
@@ -755,10 +765,9 @@ function work:CountEvent(module, event)
 	state.counts[event] = (state.counts[event] or 0) + 1
 	if not state.flushing then
 		state.flushing = true
-		C_Timer.After(1, function()
+		C_Timer.After(EVENT_SECONDS, function()
 			state.flushing = false
-			work:Trace(module, "events", "names", work.CountList(state.counts))
-			state.counts = {}
+			work:FlushEvents(module)
 		end)
 	end
 end
