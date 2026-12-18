@@ -19,7 +19,7 @@ Check.
 Build.
 
 - Find Blizzard's form for a job first, from its source.
-- Get a measured reason and the owner's approval before a departure.
+- Get a measured reason and approval before a departure.
 - Record a departure in `docs/design.md`, "Departs from Blizzard".
 - Check mouse and keyboard and gamepad in game before a release.
 - Read saved data and the game's data before stating a game fact or asking for one.
@@ -56,6 +56,6 @@ Skills are in `~/Developer/JigBoltgripToolkit/.claude/skills/<name>/SKILL.md`.
 - Load `module-review` after every committed batch, and before every release and Deck copy.
 - Load `module-profile` to debug, profile or measure in game.
   - Read the module's records and logs first.
-  - Ask the owner only for what they do not hold.
+  - Ask only what no file, log or test can answer.
   - Ask one question per run.
 - Load `client-audit` on every client update, and when Gethe's `forever` branch moves.

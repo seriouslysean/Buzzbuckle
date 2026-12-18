@@ -64,6 +64,24 @@ local function VoiceProblems(path, text)
 	end, "%s line %d: an attribution; write the rule and its reason instead")
 end
 
+-- Docs and comments name no person: rules are imperative and agnostic (docs/rules.md, Ethos 9). Code spans, quoted
+-- text, links and setting labels ("Share My Finds") are left out, so a quoted line or the log key `owner=` passes. The
+-- README's story is Jig's, in the first person (decision 0112); it is the blockquote.
+local PERSON_WORDS = { "[Ww]e", "[Oo]urs?", "[Oo]urselves", "[Uu]s", "[Mm]e", "[Mm]y", "[Oo]wners?'?s?" }
+local function PersonProblems(path, text)
+	return LineProblems(path, text, function(line)
+		if (path:find("README%.md$") or path:find("readme%-template%.md$")) and line:find("^>") then return nil end
+		local prose = Prose(path, line)
+		if not prose then return nil end
+		prose = prose:gsub("`[^`]*`", ""):gsub('"[^"]*"', ""):gsub("%b[]%b()", ""):gsub("%u%l+ M[ey] %u%l+", "")
+		for _, word in ipairs(PERSON_WORDS) do
+			local found = prose:match("%f[%w']" .. word .. "%f[^%w'%-]")
+			if found then return found end
+		end
+		if prose:find("%f[%w]I[ ']%a") then return "I" end
+	end, "%s line %d: %q is a person word; write the rule in the imperative, naming the player, module or game")
+end
+
 -- No other addon is cited as a source, model or comparison: an unreleased suite's sources read as copying
 -- (docs/decisions/0086). The list holds citing phrases only, since a list of names would itself name them.
 -- Docs and comments only; a library's own files, licenses and game strings are exempt.
@@ -376,7 +394,7 @@ if arg[1] == "--voice" then
 	local problems = {}
 	for i = 2, #arg do
 		local text = assert(io.open(arg[i])):read("*a")
-		for _, list in ipairs({ VoiceProblems(arg[i], text), SourceProblems(arg[i], text), NameProblems(arg[i], text) }) do
+		for _, list in ipairs({ VoiceProblems(arg[i], text), PersonProblems(arg[i], text), SourceProblems(arg[i], text), NameProblems(arg[i], text) }) do
 			for _, problem in ipairs(list) do problems[#problems + 1] = problem end
 		end
 	end

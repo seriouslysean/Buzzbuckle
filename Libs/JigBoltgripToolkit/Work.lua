@@ -329,7 +329,7 @@ function work:RegisterModule(addonName, class)
 	return module
 end
 
--- Selecting our category from addon code is blocked under the gamepad interface; there the player is told where the
+-- Selecting the module's category from addon code is blocked under the gamepad interface; there the player is told where the
 -- page is instead.
 function work:OpenOptions(module)
 	if core.IsGamepadUI() then
@@ -1023,7 +1023,7 @@ function work.ChatBlock()
 end
 
 -- Tooltip text of a row: its tooltip, one line per option for a choice, then its note. The tooltip is the
--- only place addon text can sit beside a Blizzard control without a row of our own.
+-- only place addon text can sit beside a Blizzard control without a row of the module's own.
 local function RowTooltip(row)
 	local lines = { row.tooltip }
 	for _, choice in ipairs(row.kind == "choice" and row.values or {}) do
@@ -1211,8 +1211,8 @@ function work:BuildOptions(module, db, sections)
 				-- Blizzard's own key binding row, as the Controls page shows the Interact Key (Controls.lua).
 				local bindingIndex = C_KeyBindings.GetBindingIndex(row.binding)
 				if bindingIndex then
-					-- No search tag of ours either: one written by addon code taints the search that reads it.
-					-- Not CreateKeybindingEntryInitializer: run by an addon, it leaves functions of ours on the row that
+					-- No search tag of the module's either: one written by addon code taints the search that reads it.
+					-- Not CreateKeybindingEntryInitializer: run by an addon, it leaves the module's functions on the row that
 					-- Options search calls unprotected. The template and data are the ones it passes.
 					initializer = Settings.CreateElementInitializer("KeyBindingFrameBindingTemplate",
 						{ bindingIndex = bindingIndex, search = true })
