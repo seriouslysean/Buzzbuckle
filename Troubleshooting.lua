@@ -327,7 +327,10 @@ end
 
 -- Test Icon shows one icon on every mob and NPC that can be marked, quest or not, so a size or spot can be checked
 -- anywhere. Party is the faded sword of a party member's need.
+local lastTestIcon
 local function TestIcon(value)
+	if value == lastTestIcon then return end
+	lastTestIcon = value
 	ns.RefreshMarks()
 	toolkit:Trace(ns.module, "test icon", "kind", value)
 end
