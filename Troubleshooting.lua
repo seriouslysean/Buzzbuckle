@@ -335,7 +335,7 @@ local function TestIcon(value)
 	toolkit:Trace(ns.module, "test icon", "kind", value)
 end
 if not toolkit.IsTester(ns.module) then
-	ns.testIconSection = { heading = "Working Build", place = "features", rows = {
+	ns.testIconSection = { heading = "Working Build", place = "working", rows = {
 		{ kind = "choice", key = "testIcon", label = "Test Icon", default = "off", onChange = TestIcon,
 			tooltip = "Show one icon on every mob and NPC, quest or not.", values = {
 				{ value = "off", label = "Off" },
