@@ -1075,7 +1075,8 @@ do
 		table.concat(unusedGlobals, ", ") .. ": remove it from .luacheckrc")
 end
 
--- 2. The embedded library: no XML, and the same file as the toolkit's own checkout when one sits beside the addon.
+-- 2. The embedded library: no XML, and the same file as the toolkit's at the commit the module's workflows pin, read from
+-- the toolkit's checkout when one sits beside the addon. CI and the release use that commit, so the local check agrees.
 local listing = assert(io.popen('find "' .. kitDir .. '" -name "*.xml"')):read("*a")
 check("the embedded kit has no XML", listing == "")
 -- Beside the main clone, which git names even from a worktree inside it (.claude/worktrees/<name>, decision 0131).
@@ -1094,18 +1095,55 @@ for _, name in ipairs(SHARED) do
 	SHARED[name] = true
 	embedded[#embedded + 1] = "tests/" .. name
 end
+-- The kit commit tools/sync-modules.sh writes into every workflow of the module.
+local pins = {}
+for name in assert(io.popen('ls "' .. addonDir .. '/.github/workflows" 2>/dev/null')):lines() do
+	local text = Read(addonDir .. "/.github/workflows/" .. name) or ""
+	for sha in text:gmatch("JigBoltgripToolkit/%.github/workflows/module%-%a+%.yml@(%x+)") do
+		if #sha == 40 and not pins[sha] then
+			pins[sha] = true
+			pins[#pins + 1] = sha
+		end
+	end
+end
+local pin = #pins == 1 and pins[1] or nil
+local hasCheckout = Read(toolkitCheckout .. "/JigBoltgripToolkit.lua") ~= nil
+-- A file of the toolkit at the pin, from git's objects, so the checkout's own branch and edits play no part.
+local function Pinned(file)
+	local spec = ("%q"):format(pin .. ":" .. file)
+	if os.execute(("git -C %q cat-file -e %s 2>/dev/null"):format(toolkitCheckout, spec)) ~= 0 then return nil end
+	local pipe = assert(io.popen(("git -C %q show %s"):format(toolkitCheckout, spec)))
+	local text = pipe:read("*a")
+	pipe:close()
+	return text
+end
+local compared = hasCheckout and pin
+	and os.execute(("git -C %q cat-file -e %s^{commit} 2>/dev/null"):format(toolkitCheckout, pin)) == 0
+if not hasCheckout then
+	print("SKIP the embedded kit against the toolkit: no checkout beside the addon")
+else
+	check("the module's workflows pin one kit commit", pin ~= nil, #pins .. " pins")
+	if pin then
+		check("the toolkit's checkout has the pinned commit", compared, pin .. "; fetch the toolkit's checkout")
+	end
+end
+local ahead = false
 for _, file in ipairs(embedded) do
-	local theirs = Read(toolkitCheckout .. "/" .. file)
-	if theirs then
-		check("the embedded " .. file .. " is the toolkit's", Read(kitDir .. "/" .. file) == theirs)
-	else
-		print("SKIP the embedded " .. file .. " against the toolkit: no checkout beside the addon")
+	if compared then
+		local theirs = Pinned(file)
+		check("the embedded " .. file .. " is the toolkit's", theirs ~= nil and Read(kitDir .. "/" .. file) == theirs)
+		if Read(toolkitCheckout .. "/" .. file) ~= theirs then ahead = true end
 	end
 end
 -- The Deck copy is the kit's for every module, so builds are copied and labeled one way: scripts/deploy-deck is the skeleton's.
-local deploy = Read(toolkitCheckout .. "/skeleton/scripts/deploy-deck")
+local deploy = compared and Pinned("skeleton/scripts/deploy-deck")
 if deploy then
 	check("scripts/deploy-deck is the toolkit skeleton's", Read(addonDir .. "/scripts/deploy-deck") == deploy)
+	if Read(toolkitCheckout .. "/skeleton/scripts/deploy-deck") ~= deploy then ahead = true end
+end
+-- A newer kit is no fault of the module: it takes it with the kit's tools/sync-modules.sh when it is ready.
+if ahead then
+	print("NOTE the toolkit's checkout differs from the pinned kit " .. pin:sub(1, 7) .. "; tools/sync-modules.sh takes it")
 end
 
 -- The repository's agent notes open with the toolkit's section, word for word, so every module's
