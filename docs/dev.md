@@ -48,6 +48,8 @@ Three other places do not name the quest of an ordinary item. Do not log them ag
 - `C_Container.GetContainerItemQuestInfo` named a quest only for an item that starts one. The item's tooltip had no quest line.
 - `GetLootSlotInfo` gave no quest for such an item.
 
+Each quest objective reports one of five kinds: item, monster, log, event or object (14,648 objective reads, Deck and Mac, builds 71346 to 71542, 2026-12-12 to 2026-12-18). `KINDS` in `Marks.lua` maps them, and log falls to unsure.
+
 Keep the answers in `CLIENT_NAMES` and `NO_QUEST` in `tools/quest_drops.py`.
 
 - Eleven more items have entries for at least some of their mobs. No game answer for them is seen yet.

@@ -402,16 +402,11 @@ local function UnitRead(unit, why)
 	AskNamed(unit)
 end
 
--- question objective: what kind does each objective of each quest in the log report (monster, item, object, event)?
-local function Objectives(why)
+local function NameChecks()
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader and info.questID then
 			for number, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-				toolkit:Trace(ns.module, "objective", "why", why, "quest", info.questID, "index", number,
-					"type", toolkit.Describe(objective.type), "object_type", toolkit.Describe(objective.objectiveType),
-					"finished", toolkit.Describe(objective.finished), "have", toolkit.Describe(objective.numFulfilled),
-					"need", (toolkit.Describe(objective.numRequired)))
 				-- question name check: where the seed knows a quest's item, does the client's own name for it fit the quest's text?
 				if objective.type == "item" then
 					for item in pairs(ns.SeedWants(info.questID)) do
@@ -439,7 +434,7 @@ local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
 	questIDs, rowsFor = nil, nil
-	Objectives("world")
+	NameChecks()
 	lookAgain()
 end
 
@@ -457,7 +452,8 @@ function handlers.FORBIDDEN_NAME_PLATE_UNIT_ADDED(unit)
 	toolkit:Trace(ns.module, "forbidden plate", "unit", unit)
 end
 
--- question item use: does the client say which mobs a quest item in the bags can be used on, before it is used?
+-- question item use: does the client ever say a quest item in the bags can be used on the target, before it is used?
+-- Only a yes is logged: 2,836 reads gave none, and no read is known to have been the item's own mob.
 local function ItemUse(unit)
 	local answers = {}
 	for bag = 0, NUM_BAG_SLOTS do
@@ -465,7 +461,7 @@ local function ItemUse(unit)
 			local info = C_Container.GetContainerItemQuestInfo(bag, slot)
 			if info and info.isQuestItem then
 				local can = C_QuestItemUse.CanUseQuestItemOnObject(ItemLocation:CreateFromBagAndSlot(bag, slot), unit, false)
-				table.insert(answers, toolkit.Describe(C_Container.GetContainerItemID(bag, slot)) .. ":" .. toolkit.Describe(can))
+				if can then table.insert(answers, toolkit.Describe(C_Container.GetContainerItemID(bag, slot))) end
 			end
 		end
 	end
@@ -486,7 +482,7 @@ end
 
 function handlers.QUEST_ACCEPTED(questID)
 	QuestChanged("accepted", questID)
-	Objectives("accepted")
+	NameChecks()
 	lookAgain()
 end
 function handlers.QUEST_REMOVED(questID) QuestChanged("removed", questID) end
