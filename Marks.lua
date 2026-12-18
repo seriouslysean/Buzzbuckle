@@ -34,6 +34,9 @@ local ELITE_GAP = 4.2
 local BOX_RAISE = 0.5
 local LEVEL_HEIGHT = 10 -- LEVEL_FONT_HEIGHT (Camelot/Blizzard_NamePlateConstants.lua), before the plate size setting scales it
 local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10
+-- The frame's border stands 1.6 out from the name bar and the icon's art about as far in from its edge, so the gap
+-- shown is about 3 more than this.
+local TARGET_GAP = 1.5
 local FRIEND_ALPHA = 0.5 -- on a mark only a friend needs
 -- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
 local PREBUILT, PER_FRAME = 20, 4
@@ -316,7 +319,7 @@ function ns.UpdateTarget()
 	targetMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
 	local want, kind, friend, why, source = Wanted("target", "markPortrait")
 	if want then
-		Paint(targetMark, kind, TargetMarkSize(), BOX_GAP)
+		Paint(targetMark, kind, TargetMarkSize(), TARGET_GAP)
 		targetMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 	end
 	targetMark:SetShown(TargetFrame:IsShown() and want)
