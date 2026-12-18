@@ -628,7 +628,10 @@ local function WatchEvent(module, event, ...)
 	end
 	local handler = watchHandlers[module.addon][event]
 	if handler then
+		-- Timed like an event frame's handlers, so a slow frame can name the log's own work.
+		local started = debugprofilestop()
 		local ok, problem = pcall(handler, ...)
+		work:FrameWork(module, "log " .. event, debugprofilestop() - started)
 		if not ok then
 			if module.tester then problem = core.Scrub(tostring(problem)) end
 			local line = core.LogLine("handler error", "event", event, "message", problem)
