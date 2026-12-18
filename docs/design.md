@@ -12,7 +12,7 @@
 - Mirror the level box's gap on the right, border to border. Keep the gap inside the mark: a hidden elite or raid icon collapses, and an offset from it is lost (Deck, 2026-12-12).
 - Stand left of the elite, rare and raid icons when one shows.
 - Keep the same visible gap beside an elite or rare icon (`ELITE_GAP`). It measured 10 px there and 8 at the level box (Deck, 2026-12-13).
-- Show the same icon on the target portrait's ring, top left.
+- Show the same icon left of the target frame's name bar, sized to the name as the plate's is to the level, so both marks sit in one place: left of the bar that names or measures the unit. The portrait ring's top right hides under the elite and rare border, and its bottom holds Blizzard's quest and boss icons.
 - Give each place its own checkbox under "Enable Buzzbuckle", both on by default. Read nothing for a place that is off.
 - Mark kill with the attack sword.
 - Mark loot with the loot bag.
@@ -71,9 +71,9 @@
 
 ## Departs from Blizzard
 
-- A quest mark on every needed unit's plate and portrait.
+- A quest mark on every needed unit's plate and target frame.
   - Blizzard's way: the target frame's `QuestIcon`, for quest bosses only. Forever's plates show no quest mark.
-  - Ours: a mark left of the plate's health bar and on the portrait's ring, sized and placed by the Deck measurements under "What it does" (2026-12-12 and 2026-12-13, builds 71346 and 71427).
+  - Ours: a mark left of the plate's health bar and left of the target frame's name bar, the plate's sized and placed by the Deck measurements under "What it does" (2026-12-12 and 2026-12-13, builds 71346 and 71427), the target's matched to it (2026-12-18).
   - Approved 2026-12-09.
   - Return when Forever's plates or target frame mark quest units themselves.
 - An icon per kind (kill, loot, use, unsure), in the level box's place on the left.

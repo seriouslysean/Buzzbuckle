@@ -83,7 +83,7 @@ Skills are in `~/Developer/JigBoltgripToolkit/.claude/skills/<name>/SKILL.md`.
 - `tools/quest_drops.py`: The generator; its input is downloaded by hand and not committed
 - `Finds.lua`: What this account learned, as rows the kit shares, and what friends sent
 - `Drops.lua`: The needed items and creatures, from the seed, play, hand-ins, names and friends; the loot, hand-in and vendor reads
-- `Marks.lua`: The marks on plates and the target portrait, and what each unit needs
+- `Marks.lua`: The marks on plates and the target frame, and what each unit needs
 - `Troubleshooting.lua`: The working log, its questions, the state line and the All Quest Drops read
 - `Art/Icon.tga`: The TOC's `IconTexture`
 - `Libs/JigBoltgripToolkit`: The toolkit's core, `Work.lua` and `Share.lua`; its `tests` folder is the shared checks

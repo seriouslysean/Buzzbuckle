@@ -67,5 +67,5 @@ Send what play taught to friends, guild and group, and take theirs in. The kit c
 - One loot that fits two objectives says "traced to" before the second objective drops the match. The drop is true, the quest's need for it unproven. Reach: two objectives rising within 3 seconds from one loot. Never seen.
 - An item whose name holds a count of its own, such as "1/2", never fits a new quest's text. Reach: no such item is known. Fix on: an `item text` line that shows one.
 - A drop mark in a dungeon rests on the game's yes or no, since the client hides the unit's GUID there. A mob only the drop list knows may lose its mark. Reach: unknown, since dungeon plates are not yet tested. Fix on: the `forbidden plate` and `target mark` lines from a dungeon run.
-- The portrait mark hides when the target reads as dead or unreadable, and shows again only on the next target, quest or unit change. Reach: not seen. Fix on: a live target with no portrait mark in a log.
+- The target mark hides when the target reads as dead or unreadable, and shows again only on the next target, quest or unit change. Reach: not seen. Fix on: a live target with no target mark in a log.
 - An unlimited vendor stock is read as below 0, from Blizzard's merchant window. Not yet seen in a log. Fix on: the `item facts` lines' `stock` at a vendor.

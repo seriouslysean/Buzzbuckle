@@ -1,7 +1,7 @@
 local _, ns = ...
 local toolkit = ns.toolkit
 
--- A small icon left of a unit's nameplate and at the target portrait while one of the player's own active quests
+-- A small icon left of a unit's nameplate and the target's name while one of the player's own active quests
 -- still needs that unit. The icon says what the quest wants of it (docs/design.md).
 
 -- Blizzard's cursor art in its own colors, from the size drawn for small use.
@@ -398,7 +398,7 @@ toolkit:EventFrame(ns.module, {
 EventUtil.ContinueOnPlayerLogin(function()
 	local started = ns.Perf and debugprofilestop()
 	MakeTargetMark()
-	if ns.Perf then ns.Perf("portrait setup", started) end
+	if ns.Perf then ns.Perf("target mark setup", started) end
 	local rounds = math.ceil(PREBUILT / PER_FRAME)
 	for round = 1, rounds do C_Timer.After(round * 0.05, Prebuild) end
 end)

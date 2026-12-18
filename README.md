@@ -8,7 +8,7 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 
 ## Features
 
-- Shows which enemies and NPCs your quests still need, on their nameplate and your target's portrait
+- Shows which enemies and NPCs your quests still need, on their nameplate and your target frame
 - Tells you whether to attack, loot or use
 - Shows a faded mark for what only your party needs
 - Knows quest drops the game doesn't tell you about
@@ -21,7 +21,7 @@ You'll find these under AddOns, in Jig Boltgrip's Toolkit.
 
 **Enable Buzzbuckle** turns it all on or off. Off also stops learning and sharing quest drops.
 
-**Show Marks on Nameplates** and **Show Mark on Target Portrait** turn each mark on or off.
+**Show Marks on Nameplates** and **Show Mark on Target Frame** turn each mark on or off.
 
 **Show Marks for Party Members** shows a faded mark on what only your party needs.
 
