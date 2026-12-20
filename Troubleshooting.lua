@@ -33,6 +33,10 @@ function ns.Perf(name, started)
 	toolkit:Time(ns.module, name, started)
 end
 
+function ns.PerfMs(name, ms)
+	toolkit:TimeMs(ns.module, name, ms)
+end
+
 local function NPC(unit)
 	local kind, id = toolkit.GUID(UnitGUID(unit))
 	return (kind or "?") .. ":" .. toolkit.Describe(id)

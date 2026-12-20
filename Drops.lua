@@ -128,9 +128,11 @@ function Walk()
 		again = again or at > 0
 		return
 	end
+	local started = ns.Perf and debugprofilestop()
 	queue, at, again = {}, 0, false
 	for item in seed.items:gmatch("\n(%d+)=") do table.insert(queue, tonumber(item)) end
 	for item in pairs(ns.db.learned.items) do table.insert(queue, item) end
+	if ns.Perf then ns.Perf("names list", started) end
 	C_Timer.After(STEP_SECONDS, WalkStep)
 end
 
@@ -383,6 +385,7 @@ function ns.ReadDrops()
 	wipe(known)
 	wipe(shortItems)
 	local listening = toolkit.TakesFriends(ns.db)
+	local progressMs, wantsMs = 0, 0
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader then active[info.questID] = true end
@@ -393,8 +396,11 @@ function ns.ReadDrops()
 			named[questID], asked[questID] = nil, nil
 			wipe(seedCreatures)
 		else
+			local started = ns.Perf and debugprofilestop()
 			local objectives = C_QuestLog.GetQuestObjectives(questID) or {}
 			local short = ReadProgress(questID, objectives)
+			local read = ns.Perf and debugprofilestop()
+			if read then progressMs = progressMs + read - started end
 			local wants, sure = LearnedWants(questID)
 			local heard = listening and ns.db.shared[questID] or {}
 			if not sure then
@@ -402,7 +408,12 @@ function ns.ReadDrops()
 				if next(heard) then NeedItems(HeardWants(questID, heard, wants, objectives), short, heard) end
 			end
 			NeedItems(wants, short, heard)
+			if read then wantsMs = wantsMs + debugprofilestop() - read end
 		end
+	end
+	if ns.PerfMs then
+		ns.PerfMs("progress read", progressMs)
+		ns.PerfMs("wants read", wantsMs)
 	end
 end
 
@@ -416,6 +427,7 @@ end
 -- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
 -- name the rest.
 local function FindKnown()
+	local started = ns.Perf and debugprofilestop()
 	-- A loading screen ends every loot window, so what was counted before it is never read again.
 	wipe(counted)
 	wipe(matched)
@@ -427,6 +439,7 @@ local function FindKnown()
 	for questID in pairs(ns.db.learned.quests) do
 		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
 	end
+	if ns.Perf then ns.Perf("find known", started) end
 end
 
 local function Remember(questID)
