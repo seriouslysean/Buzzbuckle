@@ -1,7 +1,7 @@
 local addonName, ns = ...
 local L = ns.L
 
--- One table drives the chat help and the Commands rows; the kit adds the "open the options" entry and help.
+-- One table drives the chat help and the Commands rows. The kit adds the "open the options" entry and help.
 ns.commands = {}
 
 function ns.InitSettings()

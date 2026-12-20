@@ -25,7 +25,7 @@ local ART = {
 local TALLEST = 7 / 6
 -- C_QuestLog.GetQuestObjectives types.
 local KINDS = { monster = "kill", item = "loot", object = "use", event = "use" }
--- The level box's gap as it looks, border to border: its 5 (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml)
+-- The level box's gap as it looks, border to border. That is its 5 (Blizzard_NamePlates/Camelot/Blizzard_NamePlateLevelFrame.xml)
 -- with the empty edges of both borders' art, then the bar's border on this side.
 local BOX_GAP = 6.4
 -- Beside an elite or rare icon there is no bar border, and the icon's own art starts 0.8 in from its 20 wide frame.
@@ -71,7 +71,7 @@ local function MakeMark(mark)
 	mark.icon:SetTexelSnappingBias(0)
 end
 
--- Held until the last round: the pool hands a released mark out again before it makes a new one.
+-- Held until the last round, since the pool hands a released mark out again before it makes a new one.
 local built = {}
 local function Prebuild()
 	local started = ns.Perf and debugprofilestop()
@@ -188,7 +188,7 @@ function ns.Need(unit)
 	return need, source, kind, friend
 end
 
--- Players, objects and the dead are never marked: a corpse's loot has the game's own sparkle.
+-- Players, objects and the dead are never marked. A corpse's loot has the game's own sparkle.
 local UNMARKABLE = { UnitIsPlayer, UnitIsGameObject, UnitIsDead }
 local function Markable(unit)
 	local exists = UnitExists(unit)
@@ -200,7 +200,7 @@ local function Markable(unit)
 	return true
 end
 
--- A unit the player cannot attack wants an interaction first: talk, or a quest item used on it. One that then turns
+-- A unit the player cannot attack wants an interaction first, a talk or a quest item used on it. One that then turns
 -- hostile shows the sword, whatever the quest wants of it, so the two steps read apart. Kept by creature ID for the session.
 local interactFirst = {}
 local function ActionKind(unit, kind)
@@ -220,8 +220,8 @@ local function TaggedByOthers(unit)
 	return toolkit.Readable(denied) and denied
 end
 
--- place is the option for where the mark goes. One that is off costs no read. The last two returns are for the log: why, and
--- where the need was read.
+-- place is the option for where the mark goes. One that is off costs no read. The last two returns are for the log. They say
+-- why, and where the need was read.
 local function Wanted(unit, place)
 	if ns.db.enabled == false or ns.db[place] == false then return false, nil, nil, "off" end
 	if not Markable(unit) then return false end
@@ -360,8 +360,8 @@ function ns.RefreshMarks()
 	ns.RedrawMarks()
 end
 
--- A quest change fires several events in a burst: read every shown plate once, on the next frame. Every refresh an event
--- asks for comes through here.
+-- A quest change fires several events in a burst, so every shown plate is read once, on the next frame. Every refresh an
+-- event asks for comes through here.
 ns.RedrawLater = toolkit:Coalesce(ns.module, ns.RedrawMarks, nil, "quest refresh")
 
 function ns.RefreshLater()

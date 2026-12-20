@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The library prints "Boltgrip's Buzzbuckle <noise>. <report>". The noise has no end mark; each beat of the report
+-- The library prints "Boltgrip's Buzzbuckle <noise>. <report>". The noise has no end mark. Each beat of the report
 -- ends in "!".
 ns.voice = {
 	-- The first time the player's own loot shows that a kind of mob drops an item a quest wants. Behind Show Chat Alerts.

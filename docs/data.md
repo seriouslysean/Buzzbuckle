@@ -12,8 +12,10 @@ The order is the game's own data, then the seed, then play.
   - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `rev` the revision the toolkit sent it at (kit docs/sharing.md).
   - `items[item ID][creature ID]`: how many bodies gave it.
 - Sold: `BuzzbuckleDB.sold[item ID]`, account-wide, every item an opened vendor sells without a limited supply that the seed does not list. Its learned and heard drops are deleted, except a hand-in's answer, and it is never learned, marked or sent again.
-- All three hold IDs and counts only.
-- Ship, save and share no names: they are localized.
+- Options: `BuzzbuckleDB.enabled`, `markPlates`, `markTarget`, `markFriends` and `chatAlerts`, each true or false, and `sourceLevel`, the Quest Drop Sources level.
+- Exchange: `BuzzbuckleDB.exchange`, the share's collection ID, revision and each peer's cursor (toolkit docs/sharing.md).
+- All of it holds IDs, counts and switches only.
+- Ship, save and share no names. They are localized.
 
 ## How it learns
 

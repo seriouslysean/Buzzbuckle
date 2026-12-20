@@ -27,7 +27,7 @@ end
 ns.Sold = Sold
 
 -- A seed row, "ID=value,value" on a line of its own with its values in base 36. The text opens with a line end.
--- Found as plain text: a pattern tries every byte of the 20 KB, and a quest turned in reads dozens of rows.
+-- Found as plain text. A pattern tries every byte of the 20 KB, and a quest turned in reads dozens of rows.
 local function Row(text, id)
 	local _, start = text:find("\n" .. id .. "=", 1, true)
 	return start and text:match("^[^\n]*", start + 1) or ""
@@ -298,7 +298,7 @@ local function Match(questID, index, item, need, bodies)
 end
 
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
--- teach nothing: a later drop tells them apart.
+-- teach nothing, and a later drop tells them apart.
 local function Learn(questID, index, count)
 	if ns.db.enabled == false then return end
 	local objective = (C_QuestLog.GetQuestObjectives(questID) or {})[index]
@@ -346,7 +346,7 @@ local function ReadProgress(questID, objectives)
 	return short
 end
 
--- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it: an
+-- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it. An
 -- item counts only while an unfinished objective asks for exactly that many and no item still short is known for it. A
 -- hand-in's item beats a guess. More items than open objectives is a tie, and takes none.
 local function HeardWants(questID, heard, own, objectives)
@@ -487,7 +487,7 @@ local function ReadLoot()
 				if id and (kind == "Creature" or kind == "Vehicle") then
 					loot.bodies[sources[index]] = id
 					if known[item] then
-						-- Read now: the bag count can rise and close the objective before the item loads.
+						-- Read now, since the bag count can rise and close the objective before the item loads.
 						local wanted = shortItems[item] == true
 						WhenLoaded(item, function() Credit(item, sources[index], id, wanted) end)
 					end
@@ -528,7 +528,7 @@ local function ReadHandIn()
 		end
 	end
 	--@end-debug@
-	-- Every item is kept, one no mark needs too: the row is what stops a later match by count on another character.
+	-- Every item is kept, one no mark needs too. The row is what stops a later match by count on another character.
 	local before, quest = ns.db.learned.quests[questID] or {}, {}
 	ns.db.learned.quests[questID] = quest
 	for item, count in pairs(wants) do

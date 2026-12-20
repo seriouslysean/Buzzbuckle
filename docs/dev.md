@@ -3,8 +3,7 @@
 ## Setup
 
 - Turn on the pre-push hook once per clone: `git config core.hooksPath .githooks`.
-- Link a worktree, never the main clone, into the client's `AddOns` folder as `Buzzbuckle`, and `/reload` after each change.
-- In a linked worktree also run `git config core.fileMode false`. The launcher changes file modes through the link.
+- Copy a build into the game with `scripts/deploy-deck` or `scripts/deploy-mac`, from any checkout or worktree. Never link one.
 
 ## Checks
 

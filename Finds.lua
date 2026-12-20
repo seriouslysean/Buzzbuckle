@@ -1,4 +1,4 @@
--- The drops this account learned, shared through the toolkit (kit docs/sharing.md). Row shape: docs/data.md, "Sharing".
+-- The drops this account learned, shared through the toolkit (kit docs/sharing.md). The row shape is in docs/data.md, "Sharing".
 local _, ns = ...
 local toolkit = ns.toolkit
 local wire = toolkit.wire
