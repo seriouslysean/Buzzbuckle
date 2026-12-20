@@ -308,6 +308,10 @@ local function MakeTargetMark()
 	targetMark:SetFrameLevel(1)
 	targetMark:Hide()
 	PlaceTargetMark()
+	-- Blizzard shows and hides the frame from its own PLAYER_TARGET_CHANGED handler, which may run after this module's
+	-- (Blizzard_UnitFrame/Mainline/TargetFrame.lua, Update). A post-hook only reads (toolkit docs/game.md, B10).
+	TargetFrame:HookScript("OnShow", ns.UpdateTarget)
+	TargetFrame:HookScript("OnHide", ns.UpdateTarget)
 end
 
 --@debug@
