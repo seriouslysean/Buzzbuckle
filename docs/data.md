@@ -12,9 +12,10 @@ The order is the game's own data, then the seed, then play.
   - `quests[quest ID][item ID]`: `need` how many, `objective` its place in the quest, `seen` how often it matched, `sure` when the hand-in window named it, `rev` the revision the toolkit sent it at (kit docs/sharing.md).
   - `items[item ID][creature ID]`: how many bodies gave it.
 - Sold: `BuzzbuckleDB.sold[item ID]`, account-wide, every item an opened vendor sells without a limited supply that the seed does not list. Its learned and heard drops are deleted, except a hand-in's answer, and it is never learned, marked or sent again.
-- Options: `BuzzbuckleDB.enabled`, `markPlates`, `markTarget`, `markFriends` and `chatAlerts`, each true or false, and `sourceLevel`, the Quest Drop Sources level.
+- Options: `BuzzbuckleDB.enabled`, `markPlates`, `markTarget`, `markFriends` and `chatAlerts`, each true or false, and `sourceLevel`, the Track Drops From level.
 - Exchange: `BuzzbuckleDB.exchange`, the share's collection ID, revision and each peer's cursor (toolkit docs/sharing.md).
-- All of it holds IDs, counts and switches only.
+- The kit keeps `schema` and the log (`devLog`, `devLogRun`, `devLogKind`) in the same table (toolkit docs/rules.md, "Saved data", "Logging").
+- All of it holds IDs, counts, switches and the log only.
 - Ship, save and share no names. They are localized.
 
 ## How it learns
@@ -45,6 +46,7 @@ Send what play taught to friends, guild and group, and take theirs in. The kit c
 - Send a hand-in's item at once. Send a match by count after two loots, with no other item matched to its objective.
 - Send nothing for an item with no creature learned.
 - Withdraw a row that is no longer sure enough. A player who took it keeps it.
+- Withdraw and delete a match by count when an item name fits its objective for another item.
 - Send IDs and counts only. No names, places or times.
 - Skip a field this build does not know and keep the row, so a later build can add one. `tests/share_spec.lua` guards it.
 - Keep what others send in `BuzzbuckleDB.shared[quest ID][item ID]`: `need`, `sure`, `creatures`. Never send it on. Never move it into learned.

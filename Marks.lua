@@ -326,6 +326,8 @@ function ns.UpdateTarget()
 	--@debug@
 	if toolkit:Keeps(ns.module, "target mark") then
 		local _, id = toolkit.GUID(UnitGUID("target"))
+		-- The client hides the GUID in a dungeon, the place this line is kept to study.
+		if not id and toolkit.Readable(UnitExists("target")) and UnitExists("target") then id = "hidden" end
 		local answer = why and id and table.concat({ id, why, source or "-", kind or "-", tostring(friend == true) }, " ")
 		if answer and answer ~= lastTarget then
 			toolkit:Trace(ns.module, "target mark", "creature", id, "why", why, "source", source, "kind", kind, "friend", friend == true)
@@ -362,11 +364,11 @@ end
 
 -- A quest change fires several events in a burst, so every shown plate is read once, on the next frame. Every refresh an
 -- event asks for comes through here.
-ns.RedrawLater = toolkit:Coalesce(ns.module, ns.RedrawMarks, nil, "quest refresh")
+local RedrawLater = toolkit:Coalesce(ns.module, ns.RedrawMarks, nil, "marks redraw")
 
 function ns.RefreshLater()
 	dropsChanged = true
-	ns.RedrawLater()
+	RedrawLater()
 end
 
 -- A target that dies stays targeted with no target change.
@@ -388,7 +390,7 @@ end
 
 -- Blizzard resizes the plates already up on these two settings (Blizzard_NamePlates.lua, optionCVars).
 local function SettingChanged(name)
-	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then ns.RedrawLater() end
+	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then RedrawLater() end
 end
 
 -- The client sends this for other units too. Blizzard's quest log checks the unit itself (QuestMapFrame.lua).
@@ -396,13 +398,8 @@ local function QuestLogChanged(unit)
 	if unit == "player" then
 		ns.RefreshLater()
 	elseif ns.db.markFriends ~= false and unit:find("^party%d") then
-		ns.RedrawLater()
+		RedrawLater()
 	end
-end
-
--- A party member's need is read from the plate's own tooltip, never from the drops.
-local function GroupChanged()
-	if ns.db.markFriends ~= false then ns.RedrawLater() end
 end
 
 toolkit:EventFrame(ns.module, {
@@ -417,7 +414,8 @@ toolkit:EventFrame(ns.module, {
 		ns.UpdateTarget()
 	end,
 	UNIT_QUEST_LOG_CHANGED = QuestLogChanged,
-	GROUP_ROSTER_UPDATE = GroupChanged,
+	-- A party member's need and who tagged a mob change with the group. Neither is in the drops.
+	GROUP_ROSTER_UPDATE = RedrawLater,
 	QUEST_LOG_UPDATE = ns.RefreshLater,
 	-- A reload keeps the target and fires no target change.
 	PLAYER_ENTERING_WORLD = ns.RefreshLater,

@@ -13,7 +13,6 @@
 ## Steam Deck
 
 - `scripts/deploy-deck` runs the checks and copies the working build to the Deck's `AddOns` folder over SSH, stamped with the copy's time and commit.
-- Run it from a folder named `Buzzbuckle`. The copy takes the folder's name.
 
 ## Development commands
 

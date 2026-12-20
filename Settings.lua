@@ -8,7 +8,7 @@ function ns.InitSettings()
 	local toolkit = ns.toolkit
 	local module = toolkit:RegisterModule(addonName)
 	-- Off stops the sharing too.
-	local function Enabled()
+	local function EnabledChanged()
 		ns.RefreshMarks()
 		ns.share:Update()
 	end
@@ -17,7 +17,7 @@ function ns.InitSettings()
 		shareTooltip = L["Party, guild and friends with Buzzbuckle get your finds and can tell your characters are linked."] })
 	local sections = {
 		{ place = "lead", rows = {
-			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = Enabled,
+			{ kind = "checkbox", key = "enabled", label = L["Enable Buzzbuckle"], default = true, onChange = EnabledChanged,
 				tooltip = L["Turns Buzzbuckle on or off. Off also stops learning and sharing quest drops."] },
 			{ kind = "checkbox", key = "markPlates", label = L["Show Marks on Nameplates"], default = true, under = "enabled",
 				onChange = ns.RedrawMarks, tooltip = L["Display the mark to the left of the health bar on nameplates."] },

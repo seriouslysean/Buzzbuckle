@@ -16,7 +16,7 @@ migrations[2], migrations[3] = ClearLearned, ClearLearned
 
 -- Saves stamped 3 hold the target mark's setting as markPortrait.
 migrations[4] = function(db)
-	db.markTarget, db.markPortrait = db.markPortrait, nil
+	if db.markPortrait ~= nil then db.markTarget, db.markPortrait = db.markPortrait, nil end
 end
 
 -- Saved data is read here only, once the game has loaded it. The kit runs the migrations (one function per

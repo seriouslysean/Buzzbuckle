@@ -454,7 +454,10 @@ function handlers.NAME_PLATE_UNIT_ADDED(unit)
 end
 
 -- question forbidden plate: are plates forbidden to addons in dungeons and battlegrounds on this client?
+local forbiddenSeen = false -- the question is a yes or no, so one line a session
 function handlers.FORBIDDEN_NAME_PLATE_UNIT_ADDED(unit)
+	if forbiddenSeen then return end
+	forbiddenSeen = true
 	toolkit:Trace(ns.module, "forbidden plate", "unit", unit)
 end
 
