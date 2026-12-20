@@ -4,7 +4,7 @@ ns.L = LibStub("AceLocale-3.0"):GetLocale(addonName)
 
 -- The module's record, from file load on: every file names the module to the kit with ns.module. The class
 -- is the one whose color the name takes in chat.
-ns.module = ns.toolkit:NewModule(addonName, "WARRIOR", "buzzbuckle")
+ns.module = ns.toolkit:NewModule(addonName, "WARRIOR")
 
 local migrations = {}
 

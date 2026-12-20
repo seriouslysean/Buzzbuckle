@@ -216,7 +216,7 @@ end
 
 -- The looted body's own GUID asks for its name, in the client's language. The client hides it inside a dungeon.
 local function Announce(item, guid)
-	if ns.db.enabled == false or ns.db.chatAlerts == false then return end
+	if ns.db.chatAlerts == false then return end
 	local data = C_TooltipInfo.GetHyperlink("unit:" .. guid)
 	local line = data and toolkit.Readable(data.lines) and data.lines[1]
 	local name = line and toolkit.Readable(line.leftText) and line.leftText or ""
@@ -232,8 +232,8 @@ local function Credit(item, guid, creature, wanted)
 	counted[key] = true
 	local creatures = ns.db.learned.items[item] or {}
 	ns.db.learned.items[item] = creatures
-	if wanted and not creatures[creature] then Announce(item, guid) end
 	local new = not creatures[creature]
+	if wanted and new then Announce(item, guid) end
 	creatures[creature] = (creatures[creature] or 0) + 1
 	if new then ns.OfferItem(item) end
 	--@debug@
@@ -476,7 +476,7 @@ local function ReadLoot()
 			slotItems[slot] = item
 			-- Bodies looted in a row open the next window before the first one's count rises, so its items are kept.
 			local loot = looted[item]
-			if not loot or now - loot.at > LOOT_SECONDS then loot = { bodies = {} } end
+			if not loot then loot = { bodies = {} } end
 			loot.at, looted[item] = now, loot
 			-- Asked for now, so it is there when the count rises.
 			if not C_Item.IsItemDataCachedByID(item) then C_Item.RequestLoadItemDataByID(item) end

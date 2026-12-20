@@ -19,6 +19,11 @@ local function Creatures(item)
 	return list
 end
 
+-- Finds go out and come in while the addon is on, at every level.
+local function Enabled()
+	return ns.db.enabled ~= false
+end
+
 -- A hand-in names its item for certain. A match by count waits for a second loot, with no other item matched to its
 -- objective and no item name found for it this session.
 local function Ready(questID, quest, item)
@@ -77,9 +82,9 @@ ns.share = toolkit:NewShare(ns.module, {
 		end
 		return changed
 	end,
-	-- Finds go out and come in at every level. The level only says whether friends' finds show.
-	sending = function() return ns.db.enabled ~= false end,
-	receiving = function() return ns.db.enabled ~= false end,
+	-- The level only says whether friends' finds show.
+	sending = Enabled,
+	receiving = Enabled,
 	changed = function()
 		if newFinds > 0 and ns.db.chatAlerts ~= false and toolkit.TakesFriends(ns.db) then toolkit:Say(ns.module, ns.voice.dropsHeard, newFinds) end
 		newFinds = 0

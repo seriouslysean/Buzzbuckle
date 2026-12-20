@@ -11,14 +11,14 @@ local ICONS = {
 	use = "Crosshair_interact_32",
 	unsure = "Crosshair_Quest_32",
 }
--- Each icon is drawn on a 32 texel square with its own empty edges. The drawn part's left, top, width and height (build 71346,
+-- Each icon is drawn on a 32 texel square with its own empty edges. The drawn part's left, width and height (build 71346,
 -- alpha 64 and up), then the height its visual weight sits at, averaged over snow, night, grass and sand behind it.
 local CELL = 32
 local ART = {
-	kill = { 0, 0, 31, 30, 15.4 },
-	loot = { 8, 1, 23, 31, 18.6 },
-	use = { 4, 4, 28, 28, 17.8 },
-	unsure = { 10, 2, 12, 30, 15 },
+	kill = { 0, 31, 30, 15.4 },
+	loot = { 8, 23, 31, 18.6 },
+	use = { 4, 28, 28, 17.8 },
+	unsure = { 10, 12, 30, 15 },
 }
 -- Every icon covers the same area, since a narrow one at equal height looks smaller. A very narrow one stops at this many
 -- times the size, 14 beside a level of 10, inside the level box.
@@ -39,7 +39,7 @@ local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10
 local TARGET_GAP = 1.5
 local FRIEND_ALPHA = 0.5 -- on a mark only a friend needs
 -- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
-local PREBUILT, PER_FRAME = 20, 4
+local PREBUILT, PER_FRAME, PREBUILD_SECONDS = 20, 4, 0.05
 local LINE = Enum.TooltipDataLineType
 
 local holder = CreateFrame("Frame")
@@ -55,7 +55,7 @@ end)
 -- The gap and the raise are inside the mark. The plate's left icons collapse when hidden, and an offset from one goes with it.
 local function Paint(mark, kind, size, gap, raise)
 	if not ICONS[kind] then kind = "unsure" end
-	local left, _, width, tall, middle = unpack(ART[kind])
+	local left, width, tall, middle = unpack(ART[kind])
 	local scale = math.min(size / math.sqrt(width * tall), size * TALLEST / tall)
 	mark:SetSize(width * scale + (gap or 0), size)
 	mark.icon:SetSize(CELL * scale, CELL * scale)
@@ -191,7 +191,8 @@ end
 -- Players, objects and the dead are never marked: a corpse's loot has the game's own sparkle.
 local UNMARKABLE = { UnitIsPlayer, UnitIsGameObject, UnitIsDead }
 local function Markable(unit)
-	if not toolkit.Readable(UnitExists(unit)) or not UnitExists(unit) then return false end
+	local exists = UnitExists(unit)
+	if not toolkit.Readable(exists) or not exists then return false end
 	for _, test in ipairs(UNMARKABLE) do
 		local value = test(unit)
 		if not toolkit.Readable(value) or value then return false end
@@ -269,7 +270,7 @@ local function UpdatePlate(unit)
 		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, gap, BOX_RAISE)
 		mark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 		mark:Show()
-	elseif not want and mark then
+	elseif mark then
 		plateMarks[plate] = nil
 		pool:Release(mark)
 	end
@@ -292,11 +293,6 @@ local function TargetMarkSize()
 	return (height or LEVEL_HEIGHT) * ICON_TO_LEVEL
 end
 
-local function PlaceTargetMark()
-	targetMark:ClearAllPoints()
-	targetMark:SetPoint("RIGHT", TargetFrame.TargetFrameContent.TargetFrameContentMain.ReputationColor, "LEFT")
-end
-
 -- The target frame is a secure button, so the mark is never its child. It only points at the name bar and takes the
 -- frame's scale.
 local function MakeTargetMark()
@@ -307,7 +303,7 @@ local function MakeTargetMark()
 	targetMark:SetFrameStrata("MEDIUM")
 	targetMark:SetFrameLevel(1)
 	targetMark:Hide()
-	PlaceTargetMark()
+	targetMark:SetPoint("RIGHT", TargetFrame.TargetFrameContent.TargetFrameContentMain.ReputationColor, "LEFT")
 	-- Blizzard shows and hides the frame from its own PLAYER_TARGET_CHANGED handler, which may run after this module's
 	-- (Blizzard_UnitFrame/Mainline/TargetFrame.lua, Update). A post-hook only reads (toolkit docs/game.md, B10).
 	TargetFrame:HookScript("OnShow", ns.UpdateTarget)
@@ -433,5 +429,5 @@ EventUtil.ContinueOnPlayerLogin(function()
 	MakeTargetMark()
 	if ns.Perf then ns.Perf("target mark setup", started) end
 	local rounds = math.ceil(PREBUILT / PER_FRAME)
-	for round = 1, rounds do C_Timer.After(round * 0.05, Prebuild) end
+	for round = 1, rounds do C_Timer.After(round * PREBUILD_SECONDS, Prebuild) end
 end)
