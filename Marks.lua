@@ -406,7 +406,11 @@ toolkit:EventFrame(ns.module, {
 	CVAR_UPDATE = SettingChanged,
 	UNIT_FACTION = UnitChanged,
 	UNIT_CLASSIFICATION_CHANGED = UnitChanged,
-	UNIT_NAME_UPDATE = UnitChanged,
+	-- A new name is another mob, so the plate's kept answer goes with the old one.
+	UNIT_NAME_UPDATE = function(unit)
+		kept[Key(unit)] = nil
+		UnitChanged(unit)
+	end,
 	NAME_PLATE_UNIT_ADDED = UpdatePlate,
 	NAME_PLATE_UNIT_REMOVED = ReleasePlate,
 	PLAYER_TARGET_CHANGED = function()

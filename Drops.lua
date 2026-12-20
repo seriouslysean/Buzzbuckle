@@ -100,7 +100,8 @@ local function Compare(item)
 			named[place.quest] = named[place.quest] or {}
 			named[place.quest][place.index] = named[place.quest][place.index] or {}
 			named[place.quest][place.index][item] = place.need
-			DropMatches(place.quest, place.index, item)
+			-- Learn nothing while the addon is off (docs/data.md). The walk can end after it is turned off.
+			if ns.db.enabled ~= false then DropMatches(place.quest, place.index, item) end
 			--@debug@
 			toolkit:Trace(ns.module, "item named", "quest", place.quest, "objective", place.index, "item", item)
 			--@end-debug@
