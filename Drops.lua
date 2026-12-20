@@ -290,7 +290,10 @@ local function Match(questID, index, item, need, bodies)
 	end
 	local wanted = LearnedWants(questID)[item] ~= nil
 	ns.OfferQuest(questID, news and item)
-	for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
+	-- A refused match leaves an item no quest is known to want, and its bodies teach nothing.
+	if wanted or SeedWants(questID)[item] then
+		for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
+	end
 	ns.RefreshLater()
 end
 
