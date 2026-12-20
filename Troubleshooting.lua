@@ -16,7 +16,9 @@ function ns.module.state()
 	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "target", ns.db.markTarget ~= false,
 		"party", ns.db.markFriends ~= false, "source_level", ns.db.sourceLevel, "gamepad_ui", toolkit.IsGamepadUI()
 end
-ns.module.testerKeep = { ["target mark"] = true }
+-- The lines docs/data.md "Known gaps" names as the evidence a tester's log brings. IDs and counts only.
+ns.module.testerKeep = { ["target mark"] = true, ["drop unsure"] = true, ["forbidden plate"] = true }
+ns.module.testerWatch = { FORBIDDEN_NAME_PLATE_UNIT_ADDED = true }
 ns.module.testerFacts = { place = true }
 
 -- The feature files' own traces.
