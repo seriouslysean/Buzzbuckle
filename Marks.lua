@@ -340,10 +340,17 @@ function ns.UpdateTarget()
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
-function ns.RefreshMarks()
-	local started = ns.Perf and debugprofilestop()
-	ns.ReadDrops()
-	if ns.Perf then ns.Perf("drops read", started) end
+-- Whether the drops are read again before the marks. A group, party or plate change leaves them as they are.
+local dropsChanged = false
+
+-- Every shown plate and the target, after the drops if they changed.
+function ns.RedrawMarks()
+	if dropsChanged then
+		dropsChanged = false
+		local started = ns.Perf and debugprofilestop()
+		ns.ReadDrops()
+		if ns.Perf then ns.Perf("drops read", started) end
+	end
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
 		-- The client's plates hold their unit as GetUnit (Blizzard_NamePlateBase.lua).
 		local unit = plate.GetUnit and plate:GetUnit()
@@ -352,9 +359,19 @@ function ns.RefreshMarks()
 	ns.UpdateTarget()
 end
 
+function ns.RefreshMarks()
+	dropsChanged = true
+	ns.RedrawMarks()
+end
+
 -- A quest change fires several events in a burst: read every shown plate once, on the next frame. Every refresh an event
 -- asks for comes through here.
-ns.RefreshLater = toolkit:Coalesce(ns.module, ns.RefreshMarks, nil, "quest refresh")
+ns.RedrawLater = toolkit:Coalesce(ns.module, ns.RedrawMarks, nil, "quest refresh")
+
+function ns.RefreshLater()
+	dropsChanged = true
+	ns.RedrawLater()
+end
 
 -- A target that dies stays targeted with no target change.
 local function TargetHealth()
@@ -375,12 +392,21 @@ end
 
 -- Blizzard resizes the plates already up on these two settings (Blizzard_NamePlates.lua, optionCVars).
 local function SettingChanged(name)
-	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then ns.RefreshLater() end
+	if name == NamePlateConstants.SIZE_CVAR or name == NamePlateConstants.STYLE_CVAR then ns.RedrawLater() end
 end
 
 -- The client sends this for other units too. Blizzard's quest log checks the unit itself (QuestMapFrame.lua).
 local function QuestLogChanged(unit)
-	if unit == "player" or (ns.db.markFriends ~= false and unit:find("^party%d")) then ns.RefreshLater() end
+	if unit == "player" then
+		ns.RefreshLater()
+	elseif ns.db.markFriends ~= false and unit:find("^party%d") then
+		ns.RedrawLater()
+	end
+end
+
+-- A party member's need is read from the plate's own tooltip, never from the drops.
+local function GroupChanged()
+	if ns.db.markFriends ~= false then ns.RedrawLater() end
 end
 
 toolkit:EventFrame(ns.module, {
@@ -395,7 +421,7 @@ toolkit:EventFrame(ns.module, {
 		ns.UpdateTarget()
 	end,
 	UNIT_QUEST_LOG_CHANGED = QuestLogChanged,
-	GROUP_ROSTER_UPDATE = ns.RefreshLater,
+	GROUP_ROSTER_UPDATE = GroupChanged,
 	QUEST_LOG_UPDATE = ns.RefreshLater,
 	-- A reload keeps the target and fires no target change.
 	PLAYER_ENTERING_WORLD = ns.RefreshLater,
