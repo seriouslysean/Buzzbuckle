@@ -25,12 +25,12 @@ local function Enabled()
 end
 
 -- A hand-in names its item for certain. A match by count waits for a second loot, with no other item matched to its
--- objective and no item name found for it this session.
-local function Ready(questID, quest, item)
+-- objective.
+local function Ready(quest, item)
 	local want = quest[item]
 	if not next(ns.db.learned.items[item] or {}) then return false end
 	if want.sure then return true end
-	if want.seen < MATCHES or ns.NameFound(questID, want.objective) then return false end
+	if want.seen < MATCHES then return false end
 	for other, rival in pairs(quest) do
 		if other ~= item and rival.objective == want.objective then return false end
 	end
@@ -97,7 +97,7 @@ function ns.InitFinds()
 	ns.share:Load(ns.db, function(add)
 		for questID, quest in pairs(ns.db.learned.quests) do
 			for item, want in pairs(quest) do
-				if Ready(questID, quest, item) then add(want, { quest = questID, item = item }) else want.rev = nil end
+				if Ready(quest, item) then add(want, { quest = questID, item = item }) else want.rev = nil end
 			end
 		end
 	end)
@@ -107,7 +107,7 @@ end
 function ns.OfferQuest(questID, changed)
 	local quest = ns.db.learned.quests[questID] or {}
 	for item, want in pairs(quest) do
-		if not Ready(questID, quest, item) then
+		if not Ready(quest, item) then
 			if want.rev then ns.share:Forget(want) end
 		elseif item == changed or not want.rev then
 			ns.share:Mark(want, { quest = questID, item = item })

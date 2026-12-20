@@ -79,8 +79,19 @@ local queue, at, again
 local nameFrame
 
 -- Whether an item name fit this objective this session. It overrules a match by count.
-function ns.NameFound(questID, objective)
+local function NameFound(questID, objective)
 	return named[questID] ~= nil and named[questID][objective] ~= nil
+end
+
+-- A fit replaces the matches by count of other items on its objective, here and with friends (docs/data.md).
+local function DropMatches(questID, objective, item)
+	local quest = ns.db.learned.quests[questID] or {}
+	for other, want in pairs(quest) do
+		if other ~= item and not want.sure and want.objective == objective then
+			if want.rev then ns.share:Forget(want) end
+			quest[other] = nil
+		end
+	end
 end
 
 local function Compare(item)
@@ -89,7 +100,7 @@ local function Compare(item)
 			named[place.quest] = named[place.quest] or {}
 			named[place.quest][place.index] = named[place.quest][place.index] or {}
 			named[place.quest][place.index][item] = place.need
-			ns.OfferQuest(place.quest)
+			DropMatches(place.quest, place.index, item)
 			--@debug@
 			toolkit:Trace(ns.module, "item named", "quest", place.quest, "objective", place.index, "item", item)
 			--@end-debug@
@@ -195,7 +206,7 @@ local function LearnedWants(questID)
 	for item, want in pairs(ns.db.learned.quests[questID] or {}) do
 		if want.sure then
 			sure[item] = want.need
-		elseif not (named[questID] and named[questID][want.objective]) then
+		elseif not NameFound(questID, want.objective) then
 			local other = best[want.objective]
 			if not other or want.seen > other.want.seen then
 				best[want.objective], tied[want.objective] = { item = item, want = want }, nil
@@ -266,7 +277,7 @@ end
 local function Match(questID, index, item, need, bodies)
 	if not Ordinary(item) then return end
 	local quest = ns.db.learned.quests[questID] or {}
-	local settled, sure = named[questID] ~= nil and named[questID][index] ~= nil, false
+	local settled, sure = NameFound(questID, index), false
 	local news = false -- whether the count sent before is wrong now
 	for _, want in pairs(quest) do sure = sure or want.sure end
 	local want = quest[item]
