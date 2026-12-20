@@ -21,7 +21,7 @@ function ns.InitSettings()
 				tooltip = L["Turns Buzzbuckle on or off. Off also stops learning and sharing quest drops."] },
 			{ kind = "checkbox", key = "markPlates", label = L["Show Marks on Nameplates"], default = true, under = "enabled",
 				onChange = ns.RefreshMarks, tooltip = L["Display the mark to the left of the health bar on nameplates."] },
-			{ kind = "checkbox", key = "markPortrait", label = L["Show Mark on Target Frame"], default = true, under = "enabled",
+			{ kind = "checkbox", key = "markTarget", label = L["Show Mark on Target Frame"], default = true, under = "enabled",
 				onChange = ns.UpdateTarget, tooltip = L["Display the mark beside your target's name."] },
 			{ kind = "checkbox", key = "markFriends", label = L["Show Marks for Party Members"], default = true, under = "enabled",
 				onChange = ns.RefreshMarks, tooltip = L["Display a faded mark on enemies and NPCs only your party members still need."] },

@@ -317,7 +317,7 @@ function ns.UpdateTarget()
 	if not targetMark then return end
 	local started = ns.Perf and debugprofilestop()
 	targetMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
-	local want, kind, friend, why, source = Wanted("target", "markPortrait")
+	local want, kind, friend, why, source = Wanted("target", "markTarget")
 	if want then
 		Paint(targetMark, kind, TargetMarkSize(), TARGET_GAP)
 		targetMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
