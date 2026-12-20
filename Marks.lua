@@ -164,7 +164,7 @@ end
 
 -- A plate keeps its last readable answer while it holds the same unit, since a restriction hides the unit's GUID too. The
 -- game's yes or no still says whether the need stands. The target with no plate keeps its own until it changes.
-local kept = {}
+local kept = setmetatable({}, { __mode = "k" }) -- plate or "target" to its kind, false for a need of no kind read
 local function Key(unit)
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	return toolkit.Readable(plate) and plate or unit
@@ -181,7 +181,7 @@ function ns.Need(unit)
 	-- The game's yes is about the player's own quests, so a kept answer comes back as the player's own.
 	if source ~= "related" or not need then
 		-- false keeps a need whose kind was not read.
-		if need then kept[key] = kind or false else kept[key] = nil end
+		if need and not friend then kept[key] = kind or false else kept[key] = nil end
 	elseif kept[key] ~= nil then
 		return true, "kept", kept[key] or nil, false
 	end
