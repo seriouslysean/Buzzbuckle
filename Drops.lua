@@ -78,12 +78,18 @@ local waiting = 0
 local queue, at, again
 local nameFrame
 
+-- Whether an item name fit this objective this session. It overrules a match by count.
+function ns.NameFound(questID, objective)
+	return named[questID] ~= nil and named[questID][objective] ~= nil
+end
+
 local function Compare(item)
 	for _, place in ipairs(places[Letters(C_Item.GetItemNameByID(item))] or {}) do
 		if active[place.quest] then
 			named[place.quest] = named[place.quest] or {}
 			named[place.quest][place.index] = named[place.quest][place.index] or {}
 			named[place.quest][place.index][item] = place.need
+			ns.OfferQuest(place.quest)
 			--@debug@
 			toolkit:Trace(ns.module, "item named", "quest", place.quest, "objective", place.index, "item", item)
 			--@end-debug@
