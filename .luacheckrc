@@ -7,7 +7,7 @@ max_line_length = false
 ignore = { "21./self", "212" }
 read_globals = {
 	"EventUtil", "LibStub", "Enum", "CreateFrame", "CreateUnsecuredFramePool", "C_NamePlate", "NamePlateSetupOptions", "NamePlateConstants", "C_QuestLog", "C_Item", "wipe", "GetNumLootItems", "GetLootSlotLink", "GetLootSourceInfo", "GetQuestID", "GetNumQuestItems", "GetQuestItemLink", "GetQuestItemInfo", "GetQuestItemInfoLootType", "GetMerchantNumItems", "GetMerchantItemID", "C_MerchantFrame",
-	"C_TooltipInfo", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
+	"C_TooltipInfo", "IsInGroup", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
 	"UnitIsTapDenied", "UnitCanAttack", "UnitClassification", "C_Container", "C_Minimap", "C_QuestItemUse", "ItemLocation", "NUM_BAG_SLOTS", "InCombatLockdown", "debugprofilestop", "GetTime", "Item", "OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION", "UIParent",
 }
 files["tests"] = { std = "+busted", ignore = { "111", "112", "113", "121", "122", "142", "143", "211" } }

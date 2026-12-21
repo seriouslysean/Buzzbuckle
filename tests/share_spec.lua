@@ -19,7 +19,7 @@ local function Load()
 	local world = { now = 100, bags = 0, folded = false, cached = true, timers = {}, loading = {}, client = client,
 		objectives = { { type = "item", text = "", numFulfilled = 0, numRequired = NEED, finished = false } } }
 	OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION = "%s (Optional)"
-	C_QuestLog = { IsOnQuest = function(id) return id == QUEST end, GetNumQuestLogEntries = function() return world.folded and 0 or 1 end,
+	C_QuestLog = { IsOnQuest = function(id) return id == QUEST end, GetNumQuestLogEntries = function() return world.folded and 0 or 1, 1 end,
 		GetQuestIDForLogIndex = function() return QUEST end, IsFailed = function() return false end, GetQuestObjectives = function() return world.objectives end }
 	C_Item = { GetItemCount = function() return world.bags end, GetItemInfoInstant = function() return ITEM end,
 		GetItemNameByID = function() return "Meat" end, DoesItemExistByID = function() return false end,

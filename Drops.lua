@@ -431,19 +431,22 @@ function ns.ReadDrops()
 	-- The log is listed again only once its length changes. A quest swapped for another names itself (QUEST_ACCEPTED).
 	local lines, quests = C_QuestLog.GetNumQuestLogEntries()
 	if lines ~= listedLines or quests ~= listedQuests then
+		changed = quests ~= listedQuests
 		listedLines, listedQuests = lines, quests
 		for index = 1, lines do
 			local questID = C_QuestLog.GetQuestIDForLogIndex(index)
 			if questID and questID > 0 then active[questID] = true end -- a header has 0
 		end
 	end
+	local watched = 0
 	for questID in pairs(active) do
 		if not C_QuestLog.IsOnQuest(questID) then
-			active[questID], progress[questID], seedWants[questID] = nil, nil, nil
+			changed = changed or states[questID] ~= nil
+			active[questID], progress[questID], seedWants[questID], states[questID] = nil, nil, nil, nil
 			named[questID], asked[questID] = nil, nil
-			states[questID], listedLines, changed = nil, nil, true
 			wipe(seedCreatures)
 		else
+			watched = watched + 1
 			local started = ns.Perf and debugprofilestop()
 			local objectives = C_QuestLog.GetQuestObjectives(questID) or {}
 			local short = ReadProgress(questID, objectives)
@@ -465,7 +468,8 @@ function ns.ReadDrops()
 		ns.PerfMs("progress read", progressMs)
 		ns.PerfMs("wants read", wantsMs)
 	end
-	return changed or not SameKeys(needed, neededBefore)
+	-- The log counts a quest under a header collapsed since login and does not list it, so nothing here sees it change.
+	return changed or watched < quests or not SameKeys(needed, neededBefore)
 end
 
 -- Quests known from what others sent, asked for again when more arrives.

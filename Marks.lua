@@ -163,20 +163,23 @@ function ns.Creature(unit)
 	return id, attackable
 end
 
+-- The need as the client gives it now. The log reads this one, so it can show an answer that went stale.
+function ns.ReadNeed(unit, attackable)
+	-- A unit the player cannot attack has no loot to take.
+	if attackable ~= false and ns.DropNeeded(unit) then return true, "drops", "loot" end
+	return TooltipNeed(unit)
+end
+
 function ns.Need(unit, id, attackable)
 	local name = UnitName(unit)
-	local held = id and attackable ~= nil and toolkit.Readable(name) and name and answers[attackable]
-	local answer = held and held[id]
+	local held = id and attackable ~= nil and toolkit.Readable(name) and answers[attackable]
+	if not held then return ns.ReadNeed(unit, attackable) end
+	local answer = held[id]
 	if not answer or answer.name ~= name then
 		answer = { name = name }
-		-- A unit the player cannot attack has no loot to take.
-		if attackable ~= false and ns.DropNeeded(unit) then
-			answer.need, answer.source, answer.kind = true, "drops", "loot"
-		else
-			answer.need, answer.source, answer.kind, answer.friend = TooltipNeed(unit)
-		end
+		answer.need, answer.source, answer.kind, answer.friend = ns.ReadNeed(unit, attackable)
 		-- The game's yes or no stands in for a line the client hides, which can open with no quest change.
-		if held and answer.source ~= "related" then held[id] = answer end
+		if answer.source ~= "related" then held[id] = answer end
 	end
 	return answer.need, answer.source, answer.kind, answer.friend
 end
@@ -251,6 +254,11 @@ local function PlaceOnPlate(mark, plate)
 	return icons and icons.classificationAtlasElement and ELITE_GAP or BOX_GAP
 end
 
+local function Release(plate)
+	pool:Release(plateMarks[plate])
+	plateMarks[plate] = nil
+end
+
 local function UpdatePlate(unit)
 	local started = ns.Perf and debugprofilestop()
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
@@ -267,18 +275,14 @@ local function UpdatePlate(unit)
 		local gap = PlaceOnPlate(mark, plate)
 		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, friend, gap, BOX_RAISE)
 	elseif mark then
-		plateMarks[plate] = nil
-		pool:Release(mark)
+		Release(plate)
 	end
 	if ns.Perf then ns.Perf("plate read", started) end
 end
 
 local function ReleasePlate(unit)
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
-	local mark = plate and plateMarks[plate]
-	if not mark then return end
-	plateMarks[plate] = nil
-	pool:Release(mark)
+	if plate and plateMarks[plate] then Release(plate) end
 end
 
 local function Dead(unit)
@@ -288,12 +292,9 @@ end
 
 -- A kill that only moves a count changes no other mark, and the dead mob's plate stays up a while.
 local function ReleaseDead()
-	for plate, mark in pairs(plateMarks) do
+	for plate in pairs(plateMarks) do
 		local unit = plate.GetUnit and plate:GetUnit()
-		if unit and Dead(unit) then
-			plateMarks[plate] = nil
-			pool:Release(mark)
-		end
+		if unit and Dead(unit) then Release(plate) end
 	end
 end
 
@@ -326,7 +327,7 @@ local function MakeTargetMark()
 end
 
 --@debug@
-local lastTarget -- the target's last answer in the log, since every quest event reads it again
+local lastTarget -- the target's last answer in the log, so the same one is logged once
 --@end-debug@
 function ns.UpdateTarget()
 	if not targetMark then return end
@@ -387,16 +388,18 @@ end
 
 -- A quest change fires several events in a burst, so the marks are read once, on the next frame. Every refresh an event asks
 -- for comes through here.
-local Later = toolkit:Coalesce(ns.module, Redraw, nil, "marks redraw")
+local RunRedraw = toolkit:Coalesce(ns.module, Redraw, nil, "marks redraw")
 
 local function RedrawLater()
 	marksChanged = true
-	Later()
+	RunRedraw()
 end
 
+-- In a group, any quest event may follow a member's progress, and only the tooltips tell what a member needs.
 function ns.RefreshLater()
 	dropsChanged = true
-	Later()
+	if ns.db.markFriends ~= false and IsInGroup() then marksChanged = true end
+	RunRedraw()
 end
 
 -- A target that dies stays targeted with no target change.
@@ -446,9 +449,11 @@ toolkit:EventFrame(ns.module, {
 	QUEST_LOG_UPDATE = ns.RefreshLater,
 	-- A reload keeps the target and fires no target change.
 	PLAYER_ENTERING_WORLD = function()
-		marksChanged = true
-		ns.RefreshLater()
+		dropsChanged = true
+		RedrawLater()
 	end,
+	-- A raid icon hides the elite icon the mark keeps clear of (Blizzard_NamePlateClassificationFrame.lua).
+	RAID_TARGET_UPDATE = RedrawLater,
 	UNIT_HEALTH = TargetHealth,
 }, { unit = { UNIT_HEALTH = "target" } })
 

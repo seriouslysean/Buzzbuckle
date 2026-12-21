@@ -62,7 +62,8 @@
 - Read nothing again for a quest count that only moved. A mark depends on which quests are held, which objectives are finished, whether a quest failed, which drops are short, the group, a party member's quests and the options.
 - Read one unit again when its hostility, rank or name changes, since a mob can turn into another.
 - Read one tooltip for each kind of mob, by creature ID, name and whether the player can attack it. Forget every answer when a change a mark depends on comes, and at a loading screen. 81% of 16,342 logged reads were of a kind already read since the last quest change (Deck, 2026-12).
-- Keep no answer read while the client hides the ID, the name or a quest line.
+- Keep no answer read while the client hides the ID or the name, and none that rests on the game's yes or no.
+- Read every mark again on each quest event in a group, since only the tooltips tell what a member needs. The same while the log holds a quest it does not list, under a header collapsed since login.
 
 ## Blizzard's form
 
