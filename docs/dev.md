@@ -8,7 +8,7 @@
 ## Checks
 
 - `scripts/check` runs the toolkit's shared module check. The pre-push hook and CI run the same.
-- `tests/share_spec.lua` loads the addon's real files on the kit's stand-in client. Each spec names the bug or contract it guards.
+- `tests/drops_spec.lua` loads the addon's real files on the kit's stand-in client. Each spec names the bug or contract it guards.
 
 ## Steam Deck
 
@@ -22,7 +22,7 @@
 ## Working build
 
 - `Troubleshooting.lua` sits in a debug block, and so do the traces in `Drops.lua` and `Marks.lua`. A checkout runs all of it.
-- A tagged build is a tester build (toolkit `docs/rules.md`, "Tester build"). It keeps the `target mark`, `drop unsure` and `forbidden plate` lines (`module.testerKeep`, `module.testerWatch`) and the kit's `state` line.
+- A tagged build is a tester build (toolkit `docs/rules.md`, "Tester build"). It keeps the `target mark`, `drop learned` and `forbidden plate` lines (`module.testerKeep`, `module.testerWatch`) and the kit's `state` line.
 - Each question a trace answers is named at the top of `Troubleshooting.lua`.
 
 ## Quest drops
