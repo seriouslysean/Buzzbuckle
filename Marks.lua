@@ -219,13 +219,11 @@ end
 local function Wanted(unit, place)
 	if ns.db.enabled == false or ns.db[place] == false then return false, nil, nil, "off" end
 	if not Markable(unit) then return false end
-	--@debug@
-	local test = ns.db.testIcon
-	if test and test ~= "off" and not toolkit.IsTester(ns.module) then
+	local test = ns.module.log.WORKING and ns.db.testIcon
+	if test and test ~= "off" then
 		if test == "party" then return true, "kill", true, "test" end
 		return true, test, nil, "test"
 	end
-	--@end-debug@
 	local id, attackable = ns.Creature(unit)
 	local need, source, kind, friend = ns.Need(unit, id, attackable)
 	if not need then return false, nil, nil, "not_needed", source end
@@ -260,7 +258,6 @@ local function Release(plate)
 end
 
 local function UpdatePlate(unit)
-	local started = ns.Perf and debugprofilestop()
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then return end
 	local want, kind, friend = Wanted(unit, "markPlates")
@@ -277,8 +274,8 @@ local function UpdatePlate(unit)
 	elseif mark then
 		Release(plate)
 	end
-	if ns.Perf then ns.Perf("plate read", started) end
 end
+UpdatePlate = toolkit:Timed(ns.module, "plate read", UpdatePlate)
 
 local function ReleasePlate(unit)
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
@@ -326,31 +323,28 @@ local function MakeTargetMark()
 	TargetFrame:HookScript("OnHide", ShowTargetMark)
 end
 
---@debug@
 local lastTarget -- the target's last answer in the log, so the same one is logged once
---@end-debug@
+local function LogTarget(kind, friend, why, source)
+	local _, id = toolkit.GUID(UnitGUID("target"))
+	-- The client hides the GUID in a dungeon, the place this line is kept to study.
+	if not id and toolkit.Readable(UnitExists("target")) and UnitExists("target") then id = "hidden" end
+	local answer = why and id and table.concat({ id, why, source or "-", kind or "-", tostring(friend == true) }, " ")
+	if answer and answer ~= lastTarget then
+		ns.module.log.beta("target mark", "creature", id, "why", why, "source", source, "kind", kind, "friend", friend == true)
+	end
+	lastTarget = answer
+end
+
 function ns.UpdateTarget()
 	if not targetMark then return end
-	local started = ns.Perf and debugprofilestop()
 	targetMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
 	local want, kind, friend, why, source = Wanted("target", "markTarget")
 	if want then Paint(targetMark, kind, TargetMarkSize(), friend, TARGET_GAP) end
 	targetWanted = want
 	ShowTargetMark()
-	--@debug@
-	if toolkit:Keeps(ns.module, "target mark") then
-		local _, id = toolkit.GUID(UnitGUID("target"))
-		-- The client hides the GUID in a dungeon, the place this line is kept to study.
-		if not id and toolkit.Readable(UnitExists("target")) and UnitExists("target") then id = "hidden" end
-		local answer = why and id and table.concat({ id, why, source or "-", kind or "-", tostring(friend == true) }, " ")
-		if answer and answer ~= lastTarget then
-			toolkit:Trace(ns.module, "target mark", "creature", id, "why", why, "source", source, "kind", kind, "friend", friend == true)
-		end
-		lastTarget = answer
-	end
-	--@end-debug@
-	if ns.Perf then ns.Perf("target read", started) end
+	if ns.module.log.BETA then LogTarget(kind, friend, why, source) end
 end
+ns.UpdateTarget = toolkit:Timed(ns.module, "target read", ns.UpdateTarget)
 
 -- What the next redraw has to read. The drops change with the player's own quests and finds. The marks change with the drops,
 -- a finished objective, the group, a party member's quests and the options.
@@ -360,9 +354,7 @@ local dropsChanged, marksChanged = false, false
 local function Redraw()
 	if dropsChanged then
 		dropsChanged = false
-		local started = ns.Perf and debugprofilestop()
 		marksChanged = ns.ReadDrops() or marksChanged
-		if ns.Perf then ns.Perf("drops read", started) end
 	end
 	if not marksChanged then
 		ReleaseDead()
@@ -461,8 +453,4 @@ toolkit:EventFrame(ns.module, {
 	UNIT_HEALTH = TargetHealth,
 }, { unit = { UNIT_HEALTH = "target" } })
 
-EventUtil.ContinueOnPlayerLogin(function()
-	local started = ns.Perf and debugprofilestop()
-	MakeTargetMark()
-	if ns.Perf then ns.Perf("target mark setup", started) end
-end)
+EventUtil.ContinueOnPlayerLogin(toolkit:Timed(ns.module, "target mark setup", MakeTargetMark))

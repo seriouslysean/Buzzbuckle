@@ -21,8 +21,8 @@
 
 ## Working build
 
-- `Troubleshooting.lua` sits in a debug block, and so do the traces in `Drops.lua` and `Marks.lua`. A checkout runs all of it.
-- A tagged build is a tester build (toolkit `docs/rules.md`, "Tester build"). It keeps the `target mark`, `drop learned` and `forbidden plate` lines (`module.testerKeep`, `module.testerWatch`) and the kit's `state` line.
+- Only a checkout or a test copy loads `Troubleshooting.lua`. A tagged build leaves it out.
+- A beta writes the `target mark` and `drop learned` lines too, and a release only the kit's own (toolkit `docs/rules.md`, "Working build").
 - Each question a trace answers is named at the top of `Troubleshooting.lua`.
 
 ## Quest drops

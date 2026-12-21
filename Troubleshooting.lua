@@ -1,8 +1,6 @@
--- The log (docs/dev.md). A tester build, which every beta and release is, keeps only the toolkit's lines
--- and what testerKeep lists.
+-- What only a working build loads (docs/dev.md): the log's questions, their probes and the test icon.
 local _, ns = ...
 
---@debug@
 local toolkit = ns.toolkit
 
 local LINE = Enum.TooltipDataLineType
@@ -10,24 +8,9 @@ local QUEST_LINES = { [LINE.QuestTitle] = "title", [LINE.QuestObjective] = "obje
 -- Every field a quest line carries, whatever its name, so the log shows what the client gives.
 local FIELD_CAP = 24
 
--- What a report of a missing or wrong mark needs (toolkit docs/rules.md, "Tester build").
-ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
-function ns.module.state()
-	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "target", ns.db.markTarget ~= false,
-		"party", ns.db.markFriends ~= false, "gamepad_ui", toolkit.IsGamepadUI()
-end
--- The lines docs/data.md "Known gaps" names as the evidence a tester's log brings. IDs and counts only.
-ns.module.testerKeep = { ["target mark"] = true, ["drop learned"] = true, ["forbidden plate"] = true }
-ns.module.testerWatch = { FORBIDDEN_NAME_PLATE_UNIT_ADDED = true }
-ns.module.testerFacts = { place = true }
-
 -- The feature files' own traces.
 -- question drop learned: does a looted item's name fit a new quest's text, and which mobs does it teach?
 -- question target mark: why does a targeted mob have a mark, or none?
-
-function ns.Perf(name, started)
-	toolkit:Time(ns.module, name, started)
-end
 
 local function NPC(unit)
 	local kind, id = toolkit.GUID(UnitGUID(unit))
@@ -42,7 +25,7 @@ local function FriendQuest(questID, when)
 	for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
 		table.insert(kinds, toolkit.Describe(objective.type) .. ":" .. toolkit.Describe(objective.numRequired))
 	end
-	toolkit:Trace(ns.module, "friend quest", "quest", questID, "when", when, "objectives", #kinds, "kinds", (table.concat(kinds, ",")))
+	ns.module.log.working("friend quest", "quest", questID, "when", when, "objectives", #kinds, "kinds", (table.concat(kinds, ",")))
 end
 
 local function AskFriendQuest(questID)
@@ -56,7 +39,7 @@ end
 local function QuestLines(unit, why)
 	local data = C_TooltipInfo.GetUnit(unit)
 	if not data or not toolkit.Readable(data.lines) then
-		return toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "lines", "none")
+		return ns.module.log.working("quest line", "why", why, "unit", unit, "lines", "none")
 	end
 	for index, line in ipairs(data.lines) do
 		local kind = toolkit.Readable(line.type) and QUEST_LINES[line.type]
@@ -70,7 +53,7 @@ local function QuestLines(unit, why)
 				table.insert(fields, keys[i] .. ":" .. toolkit.Describe(line[keys[i]]))
 			end
 			if kind == "title" then AskFriendQuest(line.id) end
-			toolkit:Trace(ns.module, "quest line", "why", why, "unit", unit, "npc", NPC(unit), "index", index,
+			ns.module.log.working("quest line", "why", why, "unit", unit, "npc", NPC(unit), "index", index,
 				"kind", kind or "hidden", "fields", (table.concat(fields, ",")))
 		end
 	end
@@ -156,7 +139,7 @@ local function ListCheck(unit)
 		local key = questID .. ":" .. row.item .. ":" .. creature .. ":" .. row.from
 		if listAnswers[key] ~= game then
 			listAnswers[key] = game
-			toolkit:Trace(ns.module, "list check", "quest", questID, "item", row.item, "creature", creature, "from", row.from,
+			ns.module.log.working("list check", "quest", questID, "item", row.item, "creature", creature, "from", row.from,
 				"game", game, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
 				"in_area", toolkit.Describe(C_Minimap.IsInsideQuestBlob(questID)), "bags", C_Item.GetItemCount(row.item),
 				"dead", (toolkit.Describe(UnitIsDead(unit))))
@@ -180,7 +163,7 @@ local function AskAhead(ask)
 		if lines then
 			for questID, open in pairs((GameQuests(data))) do table.insert(titles, questID .. ":" .. (open and "open" or "done")) end
 		end
-		toolkit:Trace(ns.module, "ask ahead", "quest", ask.quest, "item", ask.item, "creature", ask.creature, "why", ask.why,
+		ns.module.log.working("ask ahead", "quest", ask.quest, "item", ask.item, "creature", ask.creature, "why", ask.why,
 			"form", form, "try", ask.try, "lines", lines and #lines or "none",
 			"name", lines and lines[1] and toolkit.Describe(lines[1].leftText) or "-",
 			"quests", #titles > 0 and table.concat(titles, ",") or "-")
@@ -196,7 +179,7 @@ local function AskNext()
 	end
 	local started = debugprofilestop()
 	AskAhead(ask)
-	ns.Perf("log ask ahead", started)
+	toolkit:Time(ns.module, "log ask ahead", started)
 	C_Timer.After(ASK_SECONDS, AskNext)
 end
 
@@ -244,7 +227,7 @@ local function SweepLine(when)
 	for _, ask in ipairs(sweep.asks) do
 		if not sweep.answers[ask.kind .. ask.id] then table.insert(failed, ask.kind .. ":" .. ask.id) end
 	end
-	toolkit:Trace(ns.module, "sweep", "when", when, "asks", #sweep.asks, "silent", #failed, "first", (table.concat(failed, ",", 1, math.min(#failed, 40))))
+	ns.module.log.working("sweep", "when", when, "asks", #sweep.asks, "silent", #failed, "first", (table.concat(failed, ",", 1, math.min(#failed, 40))))
 	toolkit:Debug(("sweep %s: %d of %d answered"):format(when, #sweep.asks - #failed, #sweep.asks))
 	return (#sweep.asks - #failed) / #sweep.asks
 end
@@ -314,11 +297,9 @@ local function Sweep()
 	SweepStep(sweep)
 end
 
--- No troubleshooting mark: the kit gives those no button, and the Deck has no keyboard. So testers are kept from it here.
-if not toolkit.IsTester(ns.module) then
-	table.insert(ns.commands, { action = "sweep", label = "All Quest Drops", button = "Read", run = Sweep,
-		description = "Ask the game about every quest and mob on the drop list" })
-end
+-- No troubleshooting mark: the kit gives those no button, and the Deck has no keyboard.
+table.insert(ns.commands, { action = "sweep", label = "All Quest Drops", button = "Read", run = Sweep,
+	description = "Ask the game about every quest and mob on the drop list" })
 
 -- Test Icon shows one icon on every mob and NPC that can be marked, quest or not, so a size or spot can be checked
 -- anywhere. Party is the faded sword of a party member's need.
@@ -327,21 +308,19 @@ local function TestIcon(value)
 	if value == lastTestIcon then return end
 	lastTestIcon = value
 	ns.RefreshMarks()
-	toolkit:Trace(ns.module, "test icon", "kind", value)
+	ns.module.log.working("test icon", "kind", value)
 end
-if not toolkit.IsTester(ns.module) then
-	ns.testIconSection = { heading = "Working Build", place = "working", rows = {
-		{ kind = "choice", key = "testIcon", label = "Test Icon", default = "off", onChange = TestIcon,
-			tooltip = "Show one icon on every mob and NPC, quest or not.", values = {
-				{ value = "off", label = "Off" },
-				{ value = "kill", label = "Sword" },
-				{ value = "loot", label = "Pouch" },
-				{ value = "use", label = "Gear" },
-				{ value = "unsure", label = "Exclamation" },
-				{ value = "party", label = "Party" },
-			} },
-	} }
-end
+ns.testIconSection = { heading = "Working Build", place = "working", rows = {
+	{ kind = "choice", key = "testIcon", label = "Test Icon", default = "off", onChange = TestIcon,
+		tooltip = "Show one icon on every mob and NPC, quest or not.", values = {
+			{ value = "off", label = "Off" },
+			{ value = "kill", label = "Sword" },
+			{ value = "loot", label = "Pouch" },
+			{ value = "use", label = "Gear" },
+			{ value = "unsure", label = "Exclamation" },
+			{ value = "party", label = "Party" },
+		} },
+} }
 
 -- question item facts: does anything the client says about an item tell one a vendor sells from a drop, so the sold list
 -- could go? Vendor lines are the known sold, loot lines the rest, each item once a session. Does an unlimited stock read below 0?
@@ -354,7 +333,7 @@ local function ItemFacts(item, from, stock)
 	factsSeen[item] = true
 	local tooltip, lines = C_TooltipInfo.GetItemByID(item), {}
 	for _, line in ipairs(tooltip and tooltip.lines or {}) do table.insert(lines, line.type) end
-	toolkit:Trace(ns.module, "item facts", "item", item, "from", from, "sold", ns.QUEST_DROPS.sold[item] == true,
+	ns.module.log.working("item facts", "item", item, "from", from, "sold", ns.QUEST_DROPS.sold[item] == true,
 		"stock", toolkit.Describe(stock), "quality", quality, "level", level, "min_level", minLevel, "class", class,
 		"subclass", subclass, "stack", stack, "equip", equip, "sell", sell, "bind", bind, "expansion", expansion,
 		"set", toolkit.Describe(set), "reagent", toolkit.Describe(reagent), "spell", C_Item.GetItemSpell(item) ~= nil,
@@ -386,7 +365,7 @@ local function UnitRead(unit, why)
 	local need, source, kind = ns.ReadNeed(unit, ns.Creature(unit))
 	local ms = debugprofilestop() - started
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
-	toolkit:Trace(ns.module, "unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
+	ns.module.log.working("unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
 		"kind", kind or "-", "source", source, "related", toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest(unit)),
 		"dead", toolkit.Describe(UnitIsDead(unit)), "tapped", toolkit.Describe(UnitIsTapDenied(unit)),
 		"attackable", toolkit.Describe(UnitCanAttack("player", unit)), "combat", toolkit.Describe(InCombatLockdown()),
@@ -404,15 +383,7 @@ local function NameChecks()
 			for number, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
 				-- question item text: is a new quest's item text the item's own name? A learned drop needs that.
 				if objective.type == "item" and info.questID > ns.QUEST_DROPS.last then
-					toolkit:Trace(ns.module, "item text", "quest", info.questID, "index", number, "text", (toolkit.Describe(objective.text)))
-				end
-				-- question name check: where the seed knows a quest's item, does the client's own name for it fit the quest's text?
-				if objective.type == "item" then
-					for item in pairs(ns.SeedWants(info.questID)) do
-						toolkit:Trace(ns.module, "name check", "quest", info.questID, "index", number, "item", item,
-							"loaded", C_Item.GetItemNameByID(item) ~= nil, "fits", ns.NameFits(objective.text, item),
-							"text", (toolkit.Describe(objective.text)))
-					end
+					ns.module.log.working("item text", "quest", info.questID, "index", number, "text", (toolkit.Describe(objective.text)))
 				end
 			end
 		end
@@ -430,6 +401,7 @@ end
 local nextFrame = toolkit:Coalesce(ns.module, function() Shown("next frame") end, nil, "reread log")
 
 local handlers = {}
+ns.workingEvents = handlers -- Core.lua starts the log with them
 
 function handlers.PLAYER_ENTERING_WORLD()
 	questIDs, rowsFor = nil, nil
@@ -446,14 +418,6 @@ function handlers.NAME_PLATE_UNIT_ADDED(unit)
 	UnitRead(unit, "plate")
 end
 
--- question forbidden plate: are plates forbidden to addons in dungeons and battlegrounds on this client?
-local forbiddenSeen = false -- the question is a yes or no, so one line a session
-function handlers.FORBIDDEN_NAME_PLATE_UNIT_ADDED(unit)
-	if forbiddenSeen then return end
-	forbiddenSeen = true
-	toolkit:Trace(ns.module, "forbidden plate", "unit", unit)
-end
-
 -- question item use: does the client ever say a quest item in the bags can be used on the target, before it is used?
 -- Only a yes is logged: 2,836 reads gave none, and no read is known to have been the item's own mob.
 local function ItemUse(unit)
@@ -467,7 +431,7 @@ local function ItemUse(unit)
 			end
 		end
 	end
-	if #answers > 0 then toolkit:Trace(ns.module, "item use", "npc", NPC(unit), "items", (table.concat(answers, ","))) end
+	if #answers > 0 then ns.module.log.working("item use", "npc", NPC(unit), "items", (table.concat(answers, ","))) end
 end
 
 function handlers.PLAYER_TARGET_CHANGED()
@@ -479,7 +443,7 @@ end
 -- question quest changed: which quest events fire for kill credit, loot, abandon and turn-in, and in what order?
 local function QuestChanged(event, ...)
 	questIDs, rowsFor = nil, nil
-	toolkit:Trace(ns.module, "quest changed", "event", event, "id", (toolkit.Describe((...))))
+	ns.module.log.working("quest changed", "event", event, "id", (toolkit.Describe((...))))
 end
 
 function handlers.QUEST_ACCEPTED(questID)
@@ -512,7 +476,7 @@ for _, event in ipairs({ "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED", "UNIT_NA
 	handlers[event] = function(unit)
 		if unit ~= "target" and not unit:find("^nameplate") then return end
 		if toolkit.Readable(UnitIsPlayer(unit)) and UnitIsPlayer(unit) then return end
-		toolkit:Trace(ns.module, "unit changed", "event", event, "unit", unit, "npc", NPC(unit),
+		ns.module.log.working("unit changed", "event", event, "unit", unit, "npc", NPC(unit),
 			"rank", (toolkit.Describe(UnitClassification(unit))))
 		UnitRead(unit, "changed")
 	end
@@ -521,9 +485,3 @@ end
 function handlers.PLAYER_REGEN_DISABLED()
 	if UnitExists("target") then UnitRead("target", "combat") end
 end
-
--- Core calls this once the saved data and the options are ready.
-function ns.StartWorkingLog()
-	toolkit:StartLog(ns.module, ns.db, handlers)
-end
---@end-debug@

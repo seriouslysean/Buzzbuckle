@@ -21,10 +21,10 @@ function ns.InitSettings()
 				tooltip = L["Display a message in chat when you find a new quest drop."] },
 		} },
 	}
-	--@debug@
 	if ns.testIconSection then table.insert(sections, ns.testIconSection) end -- Troubleshooting.lua
-	--@end-debug@
 	toolkit:BuildOptions(module, ns.db, sections)
 	toolkit:RegisterCommands(module, ns.commands)
 	toolkit:FinishModule(module)
 end
+
+ns.InitSettings = ns.toolkit:Timed(ns.module, "settings", ns.InitSettings)
