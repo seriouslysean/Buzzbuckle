@@ -1,7 +1,7 @@
 local addonName = ...
 local L = LibStub("AceLocale-3.0"):NewLocale(addonName, "enUS", true)
 L["Enable Buzzbuckle"] = true
-L["Turns Buzzbuckle on or off. Off also stops learning quest drops."] = true
+L["Display marks on enemies and NPCs your quests still need. Disabling this also stops learning quest drops."] = true
 L["Show Marks on Nameplates"] = true
 L["Display the mark to the left of the health bar on nameplates."] = true
 L["Show Mark on Target Frame"] = true
@@ -9,7 +9,7 @@ L["Display the mark beside your target's name."] = true
 L["Show Marks for Party Members"] = true
 L["Display a faded mark on enemies and NPCs only your party members still need."] = true
 L["Show Chat Alerts"] = true
-L["Display a message in chat for new quest drops you find."] = true
+L["Display a message in chat when you find a new quest drop."] = true
 L["buzzes"] = true
 L["Signal descrambled! %s traced to %s!"] = true
 L["Signal descrambled! %s located!"] = true

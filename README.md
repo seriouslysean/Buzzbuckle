@@ -29,13 +29,13 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 
 You'll find these under AddOns, in Jig Boltgrip's Toolkit.
 
-**Enable Buzzbuckle** turns it all on or off. Off also stops learning quest drops.
+**Enable Buzzbuckle** displays marks on enemies and NPCs your quests still need. Disabling this also stops learning quest drops.
 
 **Show Marks on Nameplates** and **Show Mark on Target Frame** turn each mark on or off.
 
 **Show Marks for Party Members** shows a faded mark on what only your party needs.
 
-**Show Chat Alerts** says in chat when you find a new quest drop.
+**Show Chat Alerts** displays a message in chat when you find a new quest drop.
 
 ## Install
 
