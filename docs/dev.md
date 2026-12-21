@@ -3,8 +3,7 @@
 ## Setup
 
 - Turn on the pre-push hook once per clone: `git config core.hooksPath .githooks`.
-- Link a worktree, never the main clone, into the client's `AddOns` folder as `Buzzbuckle`, and `/reload` after each change.
-- In a linked worktree also run `git config core.fileMode false`. The launcher changes file modes through the link.
+- Copy a build into the game with `scripts/deploy-deck` or `scripts/deploy-mac`, from any checkout or worktree. Never link one.
 
 ## Checks
 
@@ -14,7 +13,6 @@
 ## Steam Deck
 
 - `scripts/deploy-deck` runs the checks and copies the working build to the Deck's `AddOns` folder over SSH, stamped with the copy's time and commit.
-- Run it from a folder named `Buzzbuckle`. The copy takes the folder's name.
 
 ## Development commands
 
@@ -24,7 +22,7 @@
 ## Working build
 
 - `Troubleshooting.lua` sits in a debug block, and so do the traces in `Drops.lua` and `Marks.lua`. A checkout runs all of it.
-- A tagged build is a tester build (toolkit `docs/rules.md`, "Tester build"). It keeps the `target mark` line (`module.testerKeep`) and the kit's `state` line.
+- A tagged build is a tester build (toolkit `docs/rules.md`, "Tester build"). It keeps the `target mark`, `drop unsure` and `forbidden plate` lines (`module.testerKeep`, `module.testerWatch`) and the kit's `state` line.
 - Each question a trace answers is named at the top of `Troubleshooting.lua`.
 
 ## Quest drops
@@ -47,6 +45,8 @@ Three other places do not name the quest of an ordinary item. Do not log them ag
 - `GetNumQuestItemDrops` gave 0 in all 235 answers.
 - `C_Container.GetContainerItemQuestInfo` named a quest only for an item that starts one. The item's tooltip had no quest line.
 - `GetLootSlotInfo` gave no quest for such an item.
+
+Each quest objective reports one of five kinds: item, monster, log, event or object (14,648 objective reads, Deck and Mac, builds 71346 to 71542, 2026-12-12 to 2026-12-18). `KINDS` in `Marks.lua` maps them, and log falls to unsure.
 
 Keep the answers in `CLIENT_NAMES` and `NO_QUEST` in `tools/quest_drops.py`.
 

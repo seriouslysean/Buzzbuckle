@@ -27,7 +27,7 @@ end
 ns.Sold = Sold
 
 -- A seed row, "ID=value,value" on a line of its own with its values in base 36. The text opens with a line end.
--- Found as plain text: a pattern tries every byte of the 20 KB, and a quest turned in reads dozens of rows.
+-- Found as plain text. A pattern tries every byte of the 20 KB, and a quest turned in reads dozens of rows.
 local function Row(text, id)
 	local _, start = text:find("\n" .. id .. "=", 1, true)
 	return start and text:match("^[^\n]*", start + 1) or ""
@@ -78,12 +78,30 @@ local waiting = 0
 local queue, at, again
 local nameFrame
 
+-- Whether an item name fit this objective this session. It overrules a match by count.
+local function NameFound(questID, objective)
+	return named[questID] ~= nil and named[questID][objective] ~= nil
+end
+
+-- A fit replaces the matches by count of other items on its objective, here and with friends (docs/data.md).
+local function DropMatches(questID, objective, item)
+	local quest = ns.db.learned.quests[questID] or {}
+	for other, want in pairs(quest) do
+		if other ~= item and not want.sure and want.objective == objective then
+			if want.rev then ns.share:Forget(want) end
+			quest[other] = nil
+		end
+	end
+end
+
 local function Compare(item)
 	for _, place in ipairs(places[Letters(C_Item.GetItemNameByID(item))] or {}) do
 		if active[place.quest] then
 			named[place.quest] = named[place.quest] or {}
 			named[place.quest][place.index] = named[place.quest][place.index] or {}
 			named[place.quest][place.index][item] = place.need
+			-- Learn nothing while the addon is off (docs/data.md). The walk can end after it is turned off.
+			if ns.db.enabled ~= false then DropMatches(place.quest, place.index, item) end
 			--@debug@
 			toolkit:Trace(ns.module, "item named", "quest", place.quest, "objective", place.index, "item", item)
 			--@end-debug@
@@ -128,9 +146,11 @@ function Walk()
 		again = again or at > 0
 		return
 	end
+	local started = ns.Perf and debugprofilestop()
 	queue, at, again = {}, 0, false
 	for item in seed.items:gmatch("\n(%d+)=") do table.insert(queue, tonumber(item)) end
 	for item in pairs(ns.db.learned.items) do table.insert(queue, item) end
+	if ns.Perf then ns.Perf("names list", started) end
 	C_Timer.After(STEP_SECONDS, WalkStep)
 end
 
@@ -187,7 +207,7 @@ local function LearnedWants(questID)
 	for item, want in pairs(ns.db.learned.quests[questID] or {}) do
 		if want.sure then
 			sure[item] = want.need
-		elseif not (named[questID] and named[questID][want.objective]) then
+		elseif not NameFound(questID, want.objective) then
 			local other = best[want.objective]
 			if not other or want.seen > other.want.seen then
 				best[want.objective], tied[want.objective] = { item = item, want = want }, nil
@@ -208,7 +228,7 @@ end
 
 -- The looted body's own GUID asks for its name, in the client's language. The client hides it inside a dungeon.
 local function Announce(item, guid)
-	if ns.db.enabled == false or ns.db.chatAlerts == false then return end
+	if ns.db.chatAlerts == false then return end
 	local data = C_TooltipInfo.GetHyperlink("unit:" .. guid)
 	local line = data and toolkit.Readable(data.lines) and data.lines[1]
 	local name = line and toolkit.Readable(line.leftText) and line.leftText or ""
@@ -224,8 +244,8 @@ local function Credit(item, guid, creature, wanted)
 	counted[key] = true
 	local creatures = ns.db.learned.items[item] or {}
 	ns.db.learned.items[item] = creatures
-	if wanted and not creatures[creature] then Announce(item, guid) end
 	local new = not creatures[creature]
+	if wanted and new then Announce(item, guid) end
 	creatures[creature] = (creatures[creature] or 0) + 1
 	if new then ns.OfferItem(item) end
 	--@debug@
@@ -258,7 +278,7 @@ end
 local function Match(questID, index, item, need, bodies)
 	if not Ordinary(item) then return end
 	local quest = ns.db.learned.quests[questID] or {}
-	local settled, sure = named[questID] ~= nil and named[questID][index] ~= nil, false
+	local settled, sure = NameFound(questID, index), false
 	local news = false -- whether the count sent before is wrong now
 	for _, want in pairs(quest) do sure = sure or want.sure end
 	local want = quest[item]
@@ -282,12 +302,15 @@ local function Match(questID, index, item, need, bodies)
 	end
 	local wanted = LearnedWants(questID)[item] ~= nil
 	ns.OfferQuest(questID, news and item)
-	for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
+	-- A refused match leaves an item no quest is known to want, and its bodies teach nothing.
+	if wanted or SeedWants(questID)[item] then
+		for guid, creature in pairs(bodies) do Credit(item, guid, creature, wanted) end
+	end
 	ns.RefreshLater()
 end
 
 -- An objective carries no item ID, so its item is the looted one the bags now hold exactly as many of. Two that match
--- teach nothing: a later drop tells them apart.
+-- teach nothing, and a later drop tells them apart.
 local function Learn(questID, index, count)
 	if ns.db.enabled == false then return end
 	local objective = (C_QuestLog.GetQuestObjectives(questID) or {})[index]
@@ -335,7 +358,7 @@ local function ReadProgress(questID, objectives)
 	return short
 end
 
--- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it: an
+-- What others say a quest wants, beyond what the seed and the player's own finds say. The client's objectives check it. An
 -- item counts only while an unfinished objective asks for exactly that many and no item still short is known for it. A
 -- hand-in's item beats a guess. More items than open objectives is a tie, and takes none.
 local function HeardWants(questID, heard, own, objectives)
@@ -383,6 +406,7 @@ function ns.ReadDrops()
 	wipe(known)
 	wipe(shortItems)
 	local listening = toolkit.TakesFriends(ns.db)
+	local progressMs, wantsMs = 0, 0
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader then active[info.questID] = true end
@@ -393,8 +417,11 @@ function ns.ReadDrops()
 			named[questID], asked[questID] = nil, nil
 			wipe(seedCreatures)
 		else
+			local started = ns.Perf and debugprofilestop()
 			local objectives = C_QuestLog.GetQuestObjectives(questID) or {}
 			local short = ReadProgress(questID, objectives)
+			local read = ns.Perf and debugprofilestop()
+			if read then progressMs = progressMs + read - started end
 			local wants, sure = LearnedWants(questID)
 			local heard = listening and ns.db.shared[questID] or {}
 			if not sure then
@@ -402,7 +429,12 @@ function ns.ReadDrops()
 				if next(heard) then NeedItems(HeardWants(questID, heard, wants, objectives), short, heard) end
 			end
 			NeedItems(wants, short, heard)
+			if read then wantsMs = wantsMs + debugprofilestop() - read end
 		end
+	end
+	if ns.PerfMs then
+		ns.PerfMs("progress read", progressMs)
+		ns.PerfMs("wants read", wantsMs)
 	end
 end
 
@@ -416,6 +448,7 @@ end
 -- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
 -- name the rest.
 local function FindKnown()
+	local started = ns.Perf and debugprofilestop()
 	-- A loading screen ends every loot window, so what was counted before it is never read again.
 	wipe(counted)
 	wipe(matched)
@@ -427,6 +460,7 @@ local function FindKnown()
 	for questID in pairs(ns.db.learned.quests) do
 		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
 	end
+	if ns.Perf then ns.Perf("find known", started) end
 end
 
 local function Remember(questID)
@@ -454,7 +488,7 @@ local function ReadLoot()
 			slotItems[slot] = item
 			-- Bodies looted in a row open the next window before the first one's count rises, so its items are kept.
 			local loot = looted[item]
-			if not loot or now - loot.at > LOOT_SECONDS then loot = { bodies = {} } end
+			if not loot then loot = { bodies = {} } end
 			loot.at, looted[item] = now, loot
 			-- Asked for now, so it is there when the count rises.
 			if not C_Item.IsItemDataCachedByID(item) then C_Item.RequestLoadItemDataByID(item) end
@@ -465,7 +499,7 @@ local function ReadLoot()
 				if id and (kind == "Creature" or kind == "Vehicle") then
 					loot.bodies[sources[index]] = id
 					if known[item] then
-						-- Read now: the bag count can rise and close the objective before the item loads.
+						-- Read now, since the bag count can rise and close the objective before the item loads.
 						local wanted = shortItems[item] == true
 						WhenLoaded(item, function() Credit(item, sources[index], id, wanted) end)
 					end
@@ -506,7 +540,7 @@ local function ReadHandIn()
 		end
 	end
 	--@end-debug@
-	-- Every item is kept, one no mark needs too: the row is what stops a later match by count on another character.
+	-- Every item is kept, one no mark needs too. The row is what stops a later match by count on another character.
 	local before, quest = ns.db.learned.quests[questID] or {}, {}
 	ns.db.learned.quests[questID] = quest
 	for item, count in pairs(wants) do
@@ -548,7 +582,8 @@ local function ForgetSold()
 end
 
 -- The open vendor's goods, from the game. Each one new here is culled from what play and friends taught. A limited
--- supply runs out, so what it carries stays marked (docs/design.md). Blizzard's merchant window counts a stock above 0 and greys one of 0 as sold out, so unlimited reads below 0 (`MerchantFrame.lua`).
+-- supply runs out, so what it carries stays marked (docs/design.md). Blizzard's merchant window counts a stock above 0 and greys one of 0 as sold out, so unlimited reads below 0 (`MerchantFrame.lua`). It reads -1: 93 unlimited items at
+-- a Mac vendor, beside 5 limited ones at 5, build 71542.
 local function ReadVendor()
 	if ns.db.enabled == false then return end
 	local culled = false

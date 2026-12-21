@@ -13,10 +13,12 @@ local FIELD_CAP = 24
 -- What a report of a missing or wrong mark needs (toolkit docs/rules.md, "Tester build").
 ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
 function ns.module.state()
-	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "portrait", ns.db.markPortrait ~= false,
+	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "target", ns.db.markTarget ~= false,
 		"party", ns.db.markFriends ~= false, "source_level", ns.db.sourceLevel, "gamepad_ui", toolkit.IsGamepadUI()
 end
-ns.module.testerKeep = { ["target mark"] = true }
+-- The lines docs/data.md "Known gaps" names as the evidence a tester's log brings. IDs and counts only.
+ns.module.testerKeep = { ["target mark"] = true, ["drop unsure"] = true, ["forbidden plate"] = true }
+ns.module.testerWatch = { FORBIDDEN_NAME_PLATE_UNIT_ADDED = true }
 ns.module.testerFacts = { place = true }
 
 -- The feature files' own traces.
@@ -31,6 +33,10 @@ ns.module.testerFacts = { place = true }
 
 function ns.Perf(name, started)
 	toolkit:Time(ns.module, name, started)
+end
+
+function ns.PerfMs(name, ms)
+	toolkit:TimeMs(ns.module, name, ms)
 end
 
 local function NPC(unit)
@@ -325,6 +331,29 @@ if not toolkit.IsTester(ns.module) then
 		description = "Ask the game about every quest and mob on the drop list" })
 end
 
+-- Test Icon shows one icon on every mob and NPC that can be marked, quest or not, so a size or spot can be checked
+-- anywhere. Party is the faded sword of a party member's need.
+local lastTestIcon
+local function TestIcon(value)
+	if value == lastTestIcon then return end
+	lastTestIcon = value
+	ns.RefreshMarks()
+	toolkit:Trace(ns.module, "test icon", "kind", value)
+end
+if not toolkit.IsTester(ns.module) then
+	ns.testIconSection = { heading = "Working Build", place = "working", rows = {
+		{ kind = "choice", key = "testIcon", label = "Test Icon", default = "off", onChange = TestIcon,
+			tooltip = "Show one icon on every mob and NPC, quest or not.", values = {
+				{ value = "off", label = "Off" },
+				{ value = "kill", label = "Sword" },
+				{ value = "loot", label = "Pouch" },
+				{ value = "use", label = "Gear" },
+				{ value = "unsure", label = "Exclamation" },
+				{ value = "party", label = "Party" },
+			} },
+	} }
+end
+
 -- question item facts: does anything the client says about an item tell one a vendor sells from a drop, so the sold list
 -- could go? Vendor lines are the known sold, loot lines the rest, each item once a session. Does an unlimited stock read below 0?
 local factsSeen = {}
@@ -379,16 +408,11 @@ local function UnitRead(unit, why)
 	AskNamed(unit)
 end
 
--- question objective: what kind does each objective of each quest in the log report (monster, item, object, event)?
-local function Objectives(why)
+local function NameChecks()
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader and info.questID then
 			for number, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-				toolkit:Trace(ns.module, "objective", "why", why, "quest", info.questID, "index", number,
-					"type", toolkit.Describe(objective.type), "object_type", toolkit.Describe(objective.objectiveType),
-					"finished", toolkit.Describe(objective.finished), "have", toolkit.Describe(objective.numFulfilled),
-					"need", (toolkit.Describe(objective.numRequired)))
 				-- question name check: where the seed knows a quest's item, does the client's own name for it fit the quest's text?
 				if objective.type == "item" then
 					for item in pairs(ns.SeedWants(info.questID)) do
@@ -416,7 +440,7 @@ local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
 	questIDs, rowsFor = nil, nil
-	Objectives("world")
+	NameChecks()
 	lookAgain()
 end
 
@@ -430,11 +454,15 @@ function handlers.NAME_PLATE_UNIT_ADDED(unit)
 end
 
 -- question forbidden plate: are plates forbidden to addons in dungeons and battlegrounds on this client?
+local forbiddenSeen = false -- the question is a yes or no, so one line a session
 function handlers.FORBIDDEN_NAME_PLATE_UNIT_ADDED(unit)
+	if forbiddenSeen then return end
+	forbiddenSeen = true
 	toolkit:Trace(ns.module, "forbidden plate", "unit", unit)
 end
 
--- question item use: does the client say which mobs a quest item in the bags can be used on, before it is used?
+-- question item use: does the client ever say a quest item in the bags can be used on the target, before it is used?
+-- Only a yes is logged: 2,836 reads gave none, and no read is known to have been the item's own mob.
 local function ItemUse(unit)
 	local answers = {}
 	for bag = 0, NUM_BAG_SLOTS do
@@ -442,7 +470,7 @@ local function ItemUse(unit)
 			local info = C_Container.GetContainerItemQuestInfo(bag, slot)
 			if info and info.isQuestItem then
 				local can = C_QuestItemUse.CanUseQuestItemOnObject(ItemLocation:CreateFromBagAndSlot(bag, slot), unit, false)
-				table.insert(answers, toolkit.Describe(C_Container.GetContainerItemID(bag, slot)) .. ":" .. toolkit.Describe(can))
+				if can then table.insert(answers, toolkit.Describe(C_Container.GetContainerItemID(bag, slot))) end
 			end
 		end
 	end
@@ -463,7 +491,7 @@ end
 
 function handlers.QUEST_ACCEPTED(questID)
 	QuestChanged("accepted", questID)
-	Objectives("accepted")
+	NameChecks()
 	lookAgain()
 end
 function handlers.QUEST_REMOVED(questID) QuestChanged("removed", questID) end
