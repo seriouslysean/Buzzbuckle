@@ -12,9 +12,8 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 <summary>More images</summary>
 
 ![Kill mark on a nameplate and on your target](docs/media/1-kill-plate-and-target.png)
-![Loot marks on nameplates in a dungeon](docs/media/2-loot-plates.png)
-![Loot mark on your target](docs/media/3-target-loot.png)
-![Loot mark on a nameplate](docs/media/4-plate-loot.png)
+![Loot mark on your target](docs/media/2-target-loot.png)
+![Loot mark on a nameplate](docs/media/3-plate-loot.png)
 
 </details>
 
@@ -46,7 +45,7 @@ You'll find these under AddOns, in Jig Boltgrip's Toolkit.
 
 ## Install
 
-No release yet.
+Get it from [CurseForge](https://www.curseforge.com/wow/addons/buzzbuckle), or download the latest [release](https://github.com/seriouslysean/Buzzbuckle/releases) and put the `Buzzbuckle` folder in the game's `Interface/AddOns` folder.
 
 ## Bugs, Suggestions?
 
