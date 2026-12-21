@@ -6,6 +6,18 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 >
 > Yesterday, a cook asked me to find spider legs. I squashed every spider in the area and most didn't have any! Guessing wasn't working, so I crammed a resonance amplifier into my belt buckle. Now it buzzes when I'm near one, so I can keep swinging!
 
+![Buzzbuckle's marks on a target frame and a nameplate](docs/media/main.png)
+
+<details>
+<summary>More images</summary>
+
+![Loot mark on your target](docs/media/1-target-loot.png)
+![Kill mark on a nameplate](docs/media/2-plate-kill.png)
+![Kill mark on your target, on a gamepad](docs/media/3-target-gamepad.png)
+![Loot mark on a nameplate](docs/media/4-plate-loot.png)
+
+</details>
+
 ## Features
 
 - Shows which enemies and NPCs your quests still need, on their nameplate and your target frame
