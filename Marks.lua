@@ -172,7 +172,10 @@ end
 
 function ns.Need(unit)
 	local need, source, kind, friend
-	if ns.DropNeeded(unit) then
+	local attackable = UnitCanAttack("player", unit)
+	-- A unit the player cannot attack has no loot to take. One that turns hostile is read again (UNIT_FACTION).
+	local lootable = not toolkit.Readable(attackable) or attackable
+	if lootable and ns.DropNeeded(unit) then
 		need, source, kind = true, "drops", "loot"
 	else
 		need, source, kind, friend = TooltipNeed(unit)

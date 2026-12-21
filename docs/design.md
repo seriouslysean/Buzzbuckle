@@ -50,6 +50,7 @@
 - Ship only the rows the client leaves out. The list still holds more than those. The working log's `list check` and `ask ahead` lines show which can go.
 - Learn the rest from the player's own loot, the new quests above all ([data.md](data.md)).
 - Leave out items that drop almost everywhere, such as cloth.
+- Leave the drops out for a unit the player cannot attack, such as a friendly quest giver on the list. Only its tooltip counts.
 - Leave out items a vendor sells without a limited supply. The seed lists the ones quests ask for (33), and each vendor the player opens adds its goods. Refreshing Spring Water is sold by 151 vendors and drops from 247 kinds of mob, 43 of them at 5% or more (cmangos classic-db z2815).
   - Nothing the client gives tells a sold item from a drop. `C_Item.GetItemInfo` has a sell price only, the tooltip's one price line is the sell price, and no API takes an item ID without an open vendor (Blizzard source, 1.60.1, 71427).
   - The closest rule from an item's facts (white, never binds, stacks, food, drink or trade goods) catches 42 of 57 vendor-sold quest items and 120 of 2,503 others (cmangos z2815). The working build logs `item facts` at loot and at vendors, to test for a better one.
