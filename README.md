@@ -11,9 +11,9 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 <details>
 <summary>More images</summary>
 
-![Loot mark on your target](docs/media/1-target-loot.png)
-![Kill mark on a nameplate](docs/media/2-plate-kill.png)
-![Kill mark on your target, on a gamepad](docs/media/3-target-gamepad.png)
+![Kill mark on a nameplate and on your target](docs/media/1-kill-plate-and-target.png)
+![Loot marks on nameplates in a dungeon](docs/media/2-loot-plates.png)
+![Loot mark on your target](docs/media/3-target-loot.png)
 ![Loot mark on a nameplate](docs/media/4-plate-loot.png)
 
 </details>
