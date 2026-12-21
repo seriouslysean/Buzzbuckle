@@ -57,11 +57,12 @@
   - Keep marking what only a limited supply carries, since it runs out. 18 quest items, such as Peacebloom and Felcloth.
 - Show loot when a mob is needed for both a kill and a drop: it must die to be looted.
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.
-- Keep a plate's last readable answer of the player's own need while the plate holds the same unit, and show it while the game's yes or no says yes. A restriction hides the unit's GUID as well, so the plate is the only key. The target with no plate keeps its own until the target changes.
 - Count a hidden answer as no.
-- Read on plate add, on target change, when the target frame shows or hides, and once a frame after a quest change.
+- Read on plate add, on target change, and once a frame after a change a mark depends on.
+- Read nothing again for a quest count that only moved. A mark depends on which quests are held, which objectives are finished, whether a quest failed, which drops are short, the group, a party member's quests and the options.
 - Read one unit again when its hostility, rank or name changes, since a mob can turn into another.
-- Keep no per-creature cache until a measured pull asks for one.
+- Read one tooltip for each kind of mob, by creature ID, name and whether the player can attack it. Forget every answer when a change a mark depends on comes, and at a loading screen. 81% of 16,342 logged reads were of a kind already read since the last quest change (Deck, 2026-12).
+- Keep no answer read while the client hides the ID, the name or a quest line.
 
 ## Blizzard's form
 

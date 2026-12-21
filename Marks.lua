@@ -38,13 +38,12 @@ local ICON_TO_LEVEL = 1.2 -- 12 beside a level of 10
 -- shown is about 3 more than this.
 local TARGET_GAP = 1.5
 local FRIEND_ALPHA = 0.5 -- on a mark only a friend needs
--- Built ahead of need under a hidden holder, a few a frame (toolkit docs/rules.md, "Performance").
-local PREBUILT, PER_FRAME, PREBUILD_SECONDS = 20, 4, 0.05
 local LINE = Enum.TooltipDataLineType
 
 local holder = CreateFrame("Frame")
 holder:Hide()
 local pool = CreateUnsecuredFramePool("Frame", holder, nil, function(_, mark)
+	mark.anchor = nil
 	mark:Hide()
 	mark:ClearAllPoints()
 	mark:SetParent(holder)
@@ -53,14 +52,19 @@ end)
 -- size is the side of the square whose area each icon's drawn part covers. The square icon hangs over the mark by its empty
 -- edges, never stretched, with its visual weight on the mark's middle.
 -- The gap and the raise are inside the mark. The plate's left icons collapse when hidden, and an offset from one goes with it.
-local function Paint(mark, kind, size, gap, raise)
+-- A mark that already looks right is left alone.
+local function Paint(mark, kind, size, friend, gap, raise)
 	if not ICONS[kind] then kind = "unsure" end
+	friend = friend == true
+	if mark.kind == kind and mark.size == size and mark.friend == friend and mark.gap == gap then return end
+	mark.kind, mark.size, mark.friend, mark.gap = kind, size, friend, gap
 	local left, width, tall, middle = unpack(ART[kind])
 	local scale = math.min(size / math.sqrt(width * tall), size * TALLEST / tall)
-	mark:SetSize(width * scale + (gap or 0), size)
+	mark:SetSize(width * scale + gap, size)
 	mark.icon:SetSize(CELL * scale, CELL * scale)
 	mark.icon:SetPoint("TOPLEFT", -left * scale, middle * scale - size / 2 + (raise or 0))
 	mark.icon:SetAtlas(ICONS[kind])
+	mark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
 end
 
 local function MakeMark(mark)
@@ -71,25 +75,10 @@ local function MakeMark(mark)
 	mark.icon:SetTexelSnappingBias(0)
 end
 
--- Held until the last round, since the pool hands a released mark out again before it makes a new one.
-local built = {}
-local function Prebuild()
-	local started = ns.Perf and debugprofilestop()
-	for _ = 1, math.min(PER_FRAME, PREBUILT - #built) do
-		local mark = pool:Acquire()
-		MakeMark(mark)
-		table.insert(built, mark)
-	end
-	if #built == PREBUILT then
-		for _, mark in ipairs(built) do pool:Release(mark) end
-		built = nil
-	end
-	if ns.Perf then ns.Perf("prebuild", started) end
-end
-
 -- The game pools plates, so a mark is kept by its plate, never by the unit.
 local plateMarks = setmetatable({}, { __mode = "k" })
 local targetMark
+local targetWanted = false -- whether the target needs a mark, shown or not
 
 -- The player's own need is an unfinished objective line outside another player's block in the unit's tooltip.
 -- A tooltip the client hides falls back to the game's yes or no. A hidden answer counts as no.
@@ -162,33 +151,34 @@ local function TooltipNeed(unit)
 	return need, "tooltip", needed
 end
 
--- A plate keeps its last readable answer while it holds the same unit, since a restriction hides the unit's GUID too. The
--- game's yes or no still says whether the need stands. The target with no plate keeps its own until it changes.
-local kept = setmetatable({}, { __mode = "k" }) -- plate or "target" to its kind, false for a need of no kind read
-local function Key(unit)
-	local plate = C_NamePlate.GetNamePlateForUnit(unit)
-	return toolkit.Readable(plate) and plate or unit
+-- One answer serves every mob of a kind until something a mark depends on changes. By whether the player can attack it, then
+-- creature ID. A mob that turns into another can keep its ID, so an answer holds for one name only.
+local answers = { [true] = {}, [false] = {} }
+
+-- The creature ID and whether the player can attack it. Nil is one the client hides.
+function ns.Creature(unit)
+	local _, id = toolkit.GUID(UnitGUID(unit))
+	local attackable = UnitCanAttack("player", unit)
+	if not toolkit.Readable(attackable) then attackable = nil end
+	return id, attackable
 end
 
-function ns.Need(unit)
-	local need, source, kind, friend
-	local attackable = UnitCanAttack("player", unit)
-	-- A unit the player cannot attack has no loot to take. One that turns hostile is read again (UNIT_FACTION).
-	local lootable = not toolkit.Readable(attackable) or attackable
-	if lootable and ns.DropNeeded(unit) then
-		need, source, kind = true, "drops", "loot"
-	else
-		need, source, kind, friend = TooltipNeed(unit)
+function ns.Need(unit, id, attackable)
+	local name = UnitName(unit)
+	local held = id and attackable ~= nil and toolkit.Readable(name) and name and answers[attackable]
+	local answer = held and held[id]
+	if not answer or answer.name ~= name then
+		answer = { name = name }
+		-- A unit the player cannot attack has no loot to take.
+		if attackable ~= false and ns.DropNeeded(unit) then
+			answer.need, answer.source, answer.kind = true, "drops", "loot"
+		else
+			answer.need, answer.source, answer.kind, answer.friend = TooltipNeed(unit)
+		end
+		-- The game's yes or no stands in for a line the client hides, which can open with no quest change.
+		if held and answer.source ~= "related" then held[id] = answer end
 	end
-	local key = Key(unit)
-	-- The game's yes is about the player's own quests, so a kept answer comes back as the player's own.
-	if source ~= "related" or not need then
-		-- false keeps a need whose kind was not read.
-		if need and not friend then kept[key] = kind or false else kept[key] = nil end
-	elseif kept[key] ~= nil then
-		return true, "kept", kept[key] or nil, false
-	end
-	return need, source, kind, friend
+	return answer.need, answer.source, answer.kind, answer.friend
 end
 
 -- Players, objects and the dead are never marked. A corpse's loot has the game's own sparkle.
@@ -206,10 +196,8 @@ end
 -- A unit the player cannot attack wants an interaction first, a talk or a quest item used on it. One that then turns
 -- hostile shows the sword, whatever the quest wants of it, so the two steps read apart. Kept by creature ID for the session.
 local interactFirst = {}
-local function ActionKind(unit, kind)
-	local attackable = UnitCanAttack("player", unit)
-	if not toolkit.Readable(attackable) then return kind end
-	local _, id = toolkit.GUID(UnitGUID(unit))
+local function ActionKind(id, attackable, kind)
+	if attackable == nil then return kind end
 	if not attackable then
 		if id then interactFirst[id] = true end
 		return "use"
@@ -235,23 +223,30 @@ local function Wanted(unit, place)
 		return true, test, nil, "test"
 	end
 	--@end-debug@
-	local need, source, kind, friend = ns.Need(unit)
+	local id, attackable = ns.Creature(unit)
+	local need, source, kind, friend = ns.Need(unit, id, attackable)
 	if not need then return false, nil, nil, "not_needed", source end
-	kind = ActionKind(unit, kind)
+	kind = ActionKind(id, attackable, kind)
 	if (kind == "kill" or kind == "loot") and TaggedByOthers(unit) then return false, kind, friend, "tagged", source end
 	return true, kind, friend, "needed", source
 end
 
+-- Hangs the mark on the plate, unless it hangs there already, and gives its gap.
 local function PlaceOnPlate(mark, plate)
 	local frame = plate.UnitFrame or plate
 	local bar = plate.UnitFrame and plate.UnitFrame.HealthBarsContainer and plate.UnitFrame.HealthBarsContainer.healthBar
-	mark:SetParent(frame)
-	mark:ClearAllPoints()
 	-- The elite icon and the raid icon stand left of the bar and close up when hidden. Blizzard hangs its buff list on them
 	-- the same way (Blizzard_NamePlates/Blizzard_NamePlates.xml, BuffListFrame). On a name-only plate they sit above the name.
 	local icons = frame.ClassificationFrame
 	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
-	mark:SetPoint("RIGHT", icons or bar or frame, "LEFT")
+	local anchor = icons or bar or frame
+	if mark.anchor ~= anchor then
+		mark.anchor = anchor
+		mark:SetParent(frame)
+		mark:ClearAllPoints()
+		mark:SetPoint("RIGHT", anchor, "LEFT")
+		mark:Show()
+	end
 	-- Set while the elite or rare icon shows (Blizzard_NamePlates/Blizzard_NamePlateClassificationFrame.lua, ShouldBeShown).
 	return icons and icons.classificationAtlasElement and ELITE_GAP or BOX_GAP
 end
@@ -268,11 +263,9 @@ local function UpdatePlate(unit)
 			MakeMark(mark)
 			plateMarks[plate] = mark
 		end
-		-- Placed on every read, since the plate's UnitFrame may arrive after the mark.
+		-- Checked on every read, since the plate's UnitFrame may arrive after the mark.
 		local gap = PlaceOnPlate(mark, plate)
-		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, gap, BOX_RAISE)
-		mark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
-		mark:Show()
+		Paint(mark, kind, (NamePlateSetupOptions.levelFontHeight or LEVEL_HEIGHT) * ICON_TO_LEVEL, friend, gap, BOX_RAISE)
 	elseif mark then
 		plateMarks[plate] = nil
 		pool:Release(mark)
@@ -282,11 +275,26 @@ end
 
 local function ReleasePlate(unit)
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
-	if plate then kept[plate] = nil end
 	local mark = plate and plateMarks[plate]
 	if not mark then return end
 	plateMarks[plate] = nil
 	pool:Release(mark)
+end
+
+local function Dead(unit)
+	local dead = UnitIsDead(unit)
+	return not toolkit.Readable(dead) or dead
+end
+
+-- A kill that only moves a count changes no other mark, and the dead mob's plate stays up a while.
+local function ReleaseDead()
+	for plate, mark in pairs(plateMarks) do
+		local unit = plate.GetUnit and plate:GetUnit()
+		if unit and Dead(unit) then
+			plateMarks[plate] = nil
+			pool:Release(mark)
+		end
+	end
 end
 
 -- The target mark stands left of the name bar as the plate's stands left of the health bar, sized to the name as the
@@ -294,6 +302,10 @@ end
 local function TargetMarkSize()
 	local _, height = TargetFrame.TargetFrameContent.TargetFrameContentMain.Name:GetFont()
 	return (height or LEVEL_HEIGHT) * ICON_TO_LEVEL
+end
+
+local function ShowTargetMark()
+	targetMark:SetShown(targetWanted and TargetFrame:IsShown())
 end
 
 -- The target frame is a secure button, so the mark is never its child. It only points at the name bar and takes the
@@ -309,8 +321,8 @@ local function MakeTargetMark()
 	targetMark:SetPoint("RIGHT", TargetFrame.TargetFrameContent.TargetFrameContentMain.ReputationColor, "LEFT")
 	-- Blizzard shows and hides the frame from its own PLAYER_TARGET_CHANGED handler, which may run after this module's
 	-- (Blizzard_UnitFrame/Mainline/TargetFrame.lua, Update). A post-hook only reads (toolkit docs/game.md, B10).
-	TargetFrame:HookScript("OnShow", ns.UpdateTarget)
-	TargetFrame:HookScript("OnHide", ns.UpdateTarget)
+	TargetFrame:HookScript("OnShow", ShowTargetMark)
+	TargetFrame:HookScript("OnHide", ShowTargetMark)
 end
 
 --@debug@
@@ -321,11 +333,9 @@ function ns.UpdateTarget()
 	local started = ns.Perf and debugprofilestop()
 	targetMark:SetScale(TargetFrame:GetEffectiveScale() / UIParent:GetEffectiveScale())
 	local want, kind, friend, why, source = Wanted("target", "markTarget")
-	if want then
-		Paint(targetMark, kind, TargetMarkSize(), TARGET_GAP)
-		targetMark.icon:SetAlpha(friend and FRIEND_ALPHA or 1)
-	end
-	targetMark:SetShown(TargetFrame:IsShown() and want)
+	if want then Paint(targetMark, kind, TargetMarkSize(), friend, TARGET_GAP) end
+	targetWanted = want
+	ShowTargetMark()
 	--@debug@
 	if toolkit:Keeps(ns.module, "target mark") then
 		local _, id = toolkit.GUID(UnitGUID("target"))
@@ -341,17 +351,22 @@ function ns.UpdateTarget()
 	if ns.Perf then ns.Perf("target read", started) end
 end
 
--- Whether the drops are read again before the marks. A group, party or plate change leaves them as they are.
-local dropsChanged = false
+-- What the next redraw has to read. The drops change with the player's own quests and finds. The marks change with the drops,
+-- a finished objective, the group, a party member's quests and the options.
+local dropsChanged, marksChanged = false, false
 
--- Every shown plate and the target, after the drops if they changed.
-function ns.RedrawMarks()
+-- Every shown plate and the target, unless nothing a mark depends on changed. A count that only moved changes none.
+local function Redraw()
 	if dropsChanged then
 		dropsChanged = false
 		local started = ns.Perf and debugprofilestop()
-		ns.ReadDrops()
+		marksChanged = ns.ReadDrops() or marksChanged
 		if ns.Perf then ns.Perf("drops read", started) end
 	end
+	if not marksChanged then return ReleaseDead() end
+	marksChanged = false
+	wipe(answers[true])
+	wipe(answers[false])
 	for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
 		-- The client's plates hold their unit as GetUnit (Blizzard_NamePlateBase.lua).
 		local unit = plate.GetUnit and plate:GetUnit()
@@ -360,25 +375,37 @@ function ns.RedrawMarks()
 	ns.UpdateTarget()
 end
 
+function ns.RedrawMarks()
+	marksChanged = true
+	Redraw()
+end
+
 function ns.RefreshMarks()
 	dropsChanged = true
 	ns.RedrawMarks()
 end
 
--- A quest change fires several events in a burst, so every shown plate is read once, on the next frame. Every refresh an
--- event asks for comes through here.
-local RedrawLater = toolkit:Coalesce(ns.module, ns.RedrawMarks, nil, "marks redraw")
+-- A quest change fires several events in a burst, so the marks are read once, on the next frame. Every refresh an event asks
+-- for comes through here.
+local Later = toolkit:Coalesce(ns.module, Redraw, nil, "marks redraw")
+
+local function RedrawLater()
+	marksChanged = true
+	Later()
+end
 
 function ns.RefreshLater()
 	dropsChanged = true
-	RedrawLater()
+	Later()
 end
 
 -- A target that dies stays targeted with no target change.
 local function TargetHealth()
 	if not (targetMark and targetMark:IsShown()) then return end
-	local dead = UnitIsDead("target")
-	if not toolkit.Readable(dead) or dead then targetMark:Hide() end
+	if Dead("target") then
+		targetWanted = false
+		targetMark:Hide()
+	end
 end
 
 -- A mob can turn hostile, or into another mob, with its plate up and no quest change. Blizzard's plates and target frame
@@ -409,23 +436,19 @@ toolkit:EventFrame(ns.module, {
 	CVAR_UPDATE = SettingChanged,
 	UNIT_FACTION = UnitChanged,
 	UNIT_CLASSIFICATION_CHANGED = UnitChanged,
-	-- A new name is another mob, so the plate's kept answer goes with the old one.
-	UNIT_NAME_UPDATE = function(unit)
-		kept[Key(unit)] = nil
-		UnitChanged(unit)
-	end,
+	UNIT_NAME_UPDATE = UnitChanged,
 	NAME_PLATE_UNIT_ADDED = UpdatePlate,
 	NAME_PLATE_UNIT_REMOVED = ReleasePlate,
-	PLAYER_TARGET_CHANGED = function()
-		kept.target = nil
-		ns.UpdateTarget()
-	end,
+	PLAYER_TARGET_CHANGED = ns.UpdateTarget,
 	UNIT_QUEST_LOG_CHANGED = QuestLogChanged,
 	-- A party member's need and who tagged a mob change with the group. Neither is in the drops.
 	GROUP_ROSTER_UPDATE = RedrawLater,
 	QUEST_LOG_UPDATE = ns.RefreshLater,
 	-- A reload keeps the target and fires no target change.
-	PLAYER_ENTERING_WORLD = ns.RefreshLater,
+	PLAYER_ENTERING_WORLD = function()
+		marksChanged = true
+		ns.RefreshLater()
+	end,
 	UNIT_HEALTH = TargetHealth,
 }, { unit = { UNIT_HEALTH = "target" } })
 
@@ -433,6 +456,4 @@ EventUtil.ContinueOnPlayerLogin(function()
 	local started = ns.Perf and debugprofilestop()
 	MakeTargetMark()
 	if ns.Perf then ns.Perf("target mark setup", started) end
-	local rounds = math.ceil(PREBUILT / PER_FRAME)
-	for round = 1, rounds do C_Timer.After(round * PREBUILD_SECONDS, Prebuild) end
 end)

@@ -6,7 +6,9 @@ local toolkit = ns.toolkit
 
 local seed = ns.QUEST_DROPS
 local active = {} -- quest ID to true, for the quests in the log
-local needed = {} -- creature ID to true, for the items still short
+local needed, neededBefore = {}, {} -- creature ID to true, for the items still short, now and at the read before
+local states = {} -- quest ID to what the marks read of it, as last read
+local listedLines, listedQuests -- the quest log's length when it was last listed
 local known = {} -- item ID to true, for every item the active quests are known to want
 local shortItems = {} -- item ID to true, for the known items the bags still hold too few of
 local progress = {} -- quest ID to each item objective's count, as last read
@@ -399,27 +401,54 @@ local function NeedItems(wants, short, heard)
 	end
 end
 
+-- What the marks read of a quest, as one number. How many objectives it lists, which are finished, and whether it failed.
+local function State(questID, objectives)
+	local state = #objectives
+	for _, objective in ipairs(objectives) do state = state * 2 + (objective.finished and 1 or 0) end
+	return state * 2 + (C_QuestLog.IsFailed(questID) and 1 or 0)
+end
+
+local function SameKeys(a, b)
+	for key in pairs(a) do if not b[key] then return false end end
+	for key in pairs(b) do if not a[key] then return false end end
+	return true
+end
+
+-- Whether anything the marks read of the player's own quests changed since the last read.
 function ns.ReadDrops()
 	-- Counts from before it was off would make the first read after it look like new loot.
-	if ns.db.enabled == false then return wipe(progress) end
+	if ns.db.enabled == false then
+		wipe(progress)
+		return false
+	end
+	local changed = false
+	needed, neededBefore = neededBefore, needed
 	wipe(needed)
 	wipe(known)
 	wipe(shortItems)
 	local listening = toolkit.TakesFriends(ns.db)
 	local progressMs, wantsMs = 0, 0
-	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
-		local info = C_QuestLog.GetInfo(index)
-		if info and not info.isHeader then active[info.questID] = true end
+	-- The log is listed again only once its length changes. A quest swapped for another names itself (QUEST_ACCEPTED).
+	local lines, quests = C_QuestLog.GetNumQuestLogEntries()
+	if lines ~= listedLines or quests ~= listedQuests then
+		listedLines, listedQuests = lines, quests
+		for index = 1, lines do
+			local questID = C_QuestLog.GetQuestIDForLogIndex(index)
+			if questID and questID > 0 then active[questID] = true end -- a header has 0
+		end
 	end
 	for questID in pairs(active) do
 		if not C_QuestLog.IsOnQuest(questID) then
 			active[questID], progress[questID], seedWants[questID] = nil, nil, nil
 			named[questID], asked[questID] = nil, nil
+			states[questID], listedLines, changed = nil, nil, true
 			wipe(seedCreatures)
 		else
 			local started = ns.Perf and debugprofilestop()
 			local objectives = C_QuestLog.GetQuestObjectives(questID) or {}
 			local short = ReadProgress(questID, objectives)
+			local state = State(questID, objectives)
+			if states[questID] ~= state then states[questID], changed = state, true end
 			local read = ns.Perf and debugprofilestop()
 			if read then progressMs = progressMs + read - started end
 			local wants, sure = LearnedWants(questID)
@@ -436,6 +465,7 @@ function ns.ReadDrops()
 		ns.PerfMs("progress read", progressMs)
 		ns.PerfMs("wants read", wantsMs)
 	end
+	return changed or not SameKeys(needed, neededBefore)
 end
 
 -- Quests known from what others sent, asked for again when more arrives.

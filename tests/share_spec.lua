@@ -20,7 +20,7 @@ local function Load()
 		objectives = { { type = "item", text = "", numFulfilled = 0, numRequired = NEED, finished = false } } }
 	OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION = "%s (Optional)"
 	C_QuestLog = { IsOnQuest = function(id) return id == QUEST end, GetNumQuestLogEntries = function() return world.folded and 0 or 1 end,
-		GetInfo = function() return { questID = QUEST, isHeader = false } end, GetQuestObjectives = function() return world.objectives end }
+		GetQuestIDForLogIndex = function() return QUEST end, IsFailed = function() return false end, GetQuestObjectives = function() return world.objectives end }
 	C_Item = { GetItemCount = function() return world.bags end, GetItemInfoInstant = function() return ITEM end,
 		GetItemNameByID = function() return "Meat" end, DoesItemExistByID = function() return false end,
 		RequestLoadItemDataByID = function() end, IsItemDataCachedByID = function(item) return item == ITEM and world.cached end,
@@ -119,7 +119,7 @@ describe("a shared drop", function()
 		C_TooltipInfo = { GetUnit = function() return { lines = {} } end }
 		for _, attackable in ipairs({ true, false }) do
 			UnitCanAttack = function() return attackable end
-			assert(ns.Need("target") == attackable, "attackable " .. tostring(attackable))
+			assert(ns.Need("target", ns.Creature("target")) == attackable, "attackable " .. tostring(attackable))
 		end
 	end)
 
