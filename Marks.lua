@@ -364,7 +364,11 @@ local function Redraw()
 		marksChanged = ns.ReadDrops() or marksChanged
 		if ns.Perf then ns.Perf("drops read", started) end
 	end
-	if not marksChanged then return ReleaseDead() end
+	if not marksChanged then
+		ReleaseDead()
+		-- One unreadable health event hides the target's mark, so the next quest event reads the target again.
+		return ns.UpdateTarget()
+	end
 	marksChanged = false
 	wipe(answers[true])
 	wipe(answers[false])
