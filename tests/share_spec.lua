@@ -111,6 +111,18 @@ describe("a shared drop", function()
 		assert(ns.DropNeeded("target"), "the creature is needed")
 	end)
 
+	-- Regression: a friendly quest giver on the drop list got the gear, with nothing to loot from it or use on it.
+	it("marks its creature only while the player can attack it", function()
+		local ns = Load()
+		ns.db.shared[QUEST] = { [ITEM] = { need = NEED, creatures = { [CREATURE] = true } } }
+		ns.ReadDrops()
+		C_TooltipInfo = { GetUnit = function() return { lines = {} } end }
+		for _, attackable in ipairs({ true, false }) do
+			UnitCanAttack = function() return attackable end
+			assert(ns.Need("target") == attackable, "attackable " .. tostring(attackable))
+		end
+	end)
+
 	-- Contract: friends' finds are kept at Self Found and show once the player picks Friends.
 	it("is kept but not shown at Self Found", function()
 		local ns = Load()
