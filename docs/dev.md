@@ -17,7 +17,7 @@
 ## Development commands
 
 - `/buzzbuckle help` lists them. A tagged build has none.
-- `/boltgrip log` shows each addon's run, `log all` every addon's lines, and `log clear` empties them. The log is written at `/reload` or logout.
+- `/boltgrip log` shows each addon's lines from this session, `log all` adds the saved ones, and `log clear` empties both but for this session's first line. The log is written at `/reload` or logout.
 
 ## Working build
 
