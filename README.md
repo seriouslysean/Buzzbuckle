@@ -23,25 +23,19 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 - Tells you whether to attack, loot or use
 - Shows a faded mark for what only your party needs
 - Knows quest drops the game doesn't tell you about
-- Shares the quest drops you find with friends
 - Works with a controller
 
 ## Settings
 
 You'll find these under AddOns, in Jig Boltgrip's Toolkit.
 
-**Enable Buzzbuckle** turns it all on or off. Off also stops learning and sharing quest drops.
+**Enable Buzzbuckle** turns it all on or off. Off also stops learning quest drops.
 
 **Show Marks on Nameplates** and **Show Mark on Target Frame** turn each mark on or off.
 
 **Show Marks for Party Members** shows a faded mark on what only your party needs.
 
-**Show Chat Alerts** says in chat when you or your friends find a new quest drop.
-
-**Track Drops From** lets you pick whose quest drops you see. Your own finds go to friends either way, and they can tell your characters are linked.
-
-- **Friends** includes drops your friends, guild and party have found
-- **Self Found** only includes drops you find yourself
+**Show Chat Alerts** says in chat when you find a new quest drop.
 
 ## Install
 

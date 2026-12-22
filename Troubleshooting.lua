@@ -14,29 +14,19 @@ local FIELD_CAP = 24
 ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
 function ns.module.state()
 	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "target", ns.db.markTarget ~= false,
-		"party", ns.db.markFriends ~= false, "source_level", ns.db.sourceLevel, "gamepad_ui", toolkit.IsGamepadUI()
+		"party", ns.db.markFriends ~= false, "gamepad_ui", toolkit.IsGamepadUI()
 end
 -- The lines docs/data.md "Known gaps" names as the evidence a tester's log brings. IDs and counts only.
-ns.module.testerKeep = { ["target mark"] = true, ["drop unsure"] = true, ["forbidden plate"] = true }
+ns.module.testerKeep = { ["target mark"] = true, ["drop learned"] = true, ["forbidden plate"] = true }
 ns.module.testerWatch = { FORBIDDEN_NAME_PLATE_UNIT_ADDED = true }
 ns.module.testerFacts = { place = true }
 
 -- The feature files' own traces.
--- question item named: does the client's own name for an item find it in a quest the seed does not know?
--- question item text: is a new quest's objective its item's name and a count, or words of its own that no name fits?
--- question drop learned: which mobs does play teach for an item, and how often does each drop it?
--- question want learned: which item does play match to an objective, and does a later match disagree?
--- question drop unsure: when a quest item's count rises, why did the loot teach nothing?
--- question hand in: does the window name a quest's items by ID, and do they differ from the seed or a match by count?
--- question vendor cull: which quest items does a vendor sell that the seed's sold list lacks, and did play learn drops for any?
+-- question drop learned: does a looted item's name fit a new quest's text, and which mobs does it teach?
 -- question target mark: why does a targeted mob have a mark, or none?
 
 function ns.Perf(name, started)
 	toolkit:Time(ns.module, name, started)
-end
-
-function ns.PerfMs(name, ms)
-	toolkit:TimeMs(ns.module, name, ms)
 end
 
 local function NPC(unit)
@@ -123,15 +113,14 @@ local function QuestIDs()
 	return quests
 end
 
--- Every item a quest is known to want, with the creatures that drop it and which of the three places said so.
+-- Every item a quest is known to want, with the creatures that drop it and which of the two places said so.
 local function Listed(questID)
 	local rows = {}
 	local function Add(from, item, creatures)
 		for creature in pairs(creatures) do table.insert(rows, { from = from, item = item, creature = creature }) end
 	end
 	for item in pairs(ns.SeedWants(questID)) do Add("shipped", item, ns.SeedCreatures(item)) end
-	for item in pairs(ns.db.learned.quests[questID] or {}) do Add("learned", item, ns.db.learned.items[item] or {}) end
-	for item, want in pairs(ns.db.shared[questID] or {}) do Add("friends", item, want.creatures or {}) end
+	for item, drop in pairs(ns.db.drops[questID] or {}) do Add("learned", item, drop.mobs) end
 	return rows
 end
 
@@ -365,8 +354,8 @@ local function ItemFacts(item, from, stock)
 	factsSeen[item] = true
 	local tooltip, lines = C_TooltipInfo.GetItemByID(item), {}
 	for _, line in ipairs(tooltip and tooltip.lines or {}) do table.insert(lines, line.type) end
-	toolkit:Trace(ns.module, "item facts", "item", item, "from", from, "sold", ns.Sold(item) and true or false,
-		"listed", ns.QUEST_DROPS.sold[item] == true, "stock", toolkit.Describe(stock), "quality", quality, "level", level, "min_level", minLevel, "class", class,
+	toolkit:Trace(ns.module, "item facts", "item", item, "from", from, "sold", ns.QUEST_DROPS.sold[item] == true,
+		"stock", toolkit.Describe(stock), "quality", quality, "level", level, "min_level", minLevel, "class", class,
 		"subclass", subclass, "stack", stack, "equip", equip, "sell", sell, "bind", bind, "expansion", expansion,
 		"set", toolkit.Describe(set), "reagent", toolkit.Describe(reagent), "spell", C_Item.GetItemSpell(item) ~= nil,
 		"unique", toolkit.Describe((C_Item.GetItemUniquenessByID(item))), "lines", (table.concat(lines, ",")))
@@ -394,8 +383,7 @@ local lookAgain = toolkit:Coalesce(ns.module, AskListed, nil, "quest sources log
 -- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
 local function UnitRead(unit, why)
 	local started = debugprofilestop()
-	local _, attackable = ns.Creature(unit)
-	local need, source, kind = ns.ReadNeed(unit, attackable)
+	local need, source, kind = ns.ReadNeed(unit, ns.Creature(unit))
 	local ms = debugprofilestop() - started
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	toolkit:Trace(ns.module, "unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
@@ -414,6 +402,10 @@ local function NameChecks()
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader and info.questID then
 			for number, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+				-- question item text: is a new quest's item text the item's own name? A learned drop needs that.
+				if objective.type == "item" and info.questID > ns.QUEST_DROPS.last then
+					toolkit:Trace(ns.module, "item text", "quest", info.questID, "index", number, "text", (toolkit.Describe(objective.text)))
+				end
 				-- question name check: where the seed knows a quest's item, does the client's own name for it fit the quest's text?
 				if objective.type == "item" then
 					for item in pairs(ns.SeedWants(info.questID)) do

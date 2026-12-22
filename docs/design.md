@@ -27,11 +27,9 @@
 - Give it its own checkbox, on by default.
 - Say one line in chat the first time the player's own loot shows that a kind of mob drops an item a quest wants, behind "Show Chat Alerts".
 - Say nothing for a drop the seed already holds.
-- Offer Friends and Self Found under "Track Drops From", Friends by default.
-- Send the player's own finds and keep friends' finds at both levels. The level only sets what shows (kit decision 0126).
-- Say one line in chat for each batch of drops others sent that are new here, behind "Show Chat Alerts".
 - Never post quest progress in chat.
-- Ship the drop list on for everyone, at Self Found too, the third exception kit decision 0021 names. It is for the mobs the client's tooltip does not name.
+- Ship the drop list on for everyone, the third exception kit decision 0021 names. It is for the mobs the client's tooltip does not name.
+- Share no drops. Two saves had learned no creature to send, in 199 Deck sessions with sharing on (2026-12-21). Bring it back when a save holds drops worth sending.
 - Give no switch per kind of mark.
 
 ## How it reads a need
@@ -48,10 +46,10 @@
 - Map `monster` to kill, `item` to loot, and `object` and `event` to use.
 - Add mobs that drop an ordinary item the quest still lacks, by creature ID from `Data/QuestDrops.lua`. The client's tooltip names some of them itself (quest 384, creature 1125) and not others (quest 555, creature 2408, 169 reads, build 71346). What decides it is in docs/dev.md.
 - Ship only the rows the client leaves out. The list still holds more than those. The working log's `list check` and `ask ahead` lines show which can go.
-- Learn the rest from the player's own loot, the new quests above all ([data.md](data.md)).
+- Learn a new quest's drops from the player's own loot ([data.md](data.md)).
 - Leave out items that drop almost everywhere, such as cloth.
 - Leave the drops out for a unit the player cannot attack, such as a friendly quest giver on the list. Only its tooltip counts.
-- Leave out items a vendor sells without a limited supply. The seed lists the ones quests ask for (33), and each vendor the player opens adds its goods. Refreshing Spring Water is sold by 151 vendors and drops from 247 kinds of mob, 43 of them at 5% or more (cmangos classic-db z2815).
+- Leave out items a vendor sells without a limited supply. The shipped list names each one a quest asks for or a mob drops (175). Refreshing Spring Water is sold by 151 vendors and drops from 247 kinds of mob, 43 of them at 5% or more (cmangos classic-db z2815).
   - Nothing the client gives tells a sold item from a drop. `C_Item.GetItemInfo` has a sell price only, the tooltip's one price line is the sell price, and no API takes an item ID without an open vendor (Blizzard source, 1.60.1, 71427).
   - The closest rule from an item's facts (white, never binds, stacks, food, drink or trade goods) catches 42 of 57 vendor-sold quest items and 120 of 2,503 others (cmangos z2815). The working build logs `item facts` at loot and at vendors, to test for a better one.
   - Keep marking what only a limited supply carries, since it runs out. 18 quest items, such as Peacebloom and Felcloth.

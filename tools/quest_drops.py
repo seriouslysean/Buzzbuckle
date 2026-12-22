@@ -8,7 +8,8 @@ vendor sells without a limited supply goes in the sold set instead, since the cl
 Input (downloaded by hand, never committed): cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 
 Keeps an item that is not quest-bound, from a creature that drops it itself at MIN_CHANCE percent or more. Skips an
-item that more than MAX_CREATURES drop that often: cloth would mark every humanoid. Refuses to drop or change an
+item that more than MAX_CREATURES drop that often: cloth would mark every humanoid. Lists as common, never to learn,
+each item but gear and recipes that more than MAX_CREATURES drop at any chance. Refuses to drop or change an
 existing entry unless --allow-changes is given, so a cut-short input can't ship (toolkit docs/rules.md, "Data").
 
 Usage: tools/quest_drops.py <classicdb.sql.gz> [--allow-changes]
@@ -20,7 +21,7 @@ import sys
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Data", "QuestDrops.lua")
 SOURCE = ("cmangos/classic-db 28ef625 quest_template, item_template, creature_template, creature_loot_template, "
-          "npc_vendor, npc_vendor_template")
+          "reference_loot_template, npc_vendor, npc_vendor_template")
 MIN_CHANCE = 5
 MAX_CREATURES = 150  # the widest kept item has 141 creatures, the narrowest cloth 340
 QUEST_BOUND = "4"
@@ -35,6 +36,7 @@ NO_QUEST = {
     20932, 20933, 20944, 21024, 22354, 22355, 22356, 22358, 22361, 22362, 22363, 22365, 22368, 22369, 22370, 22372,
     22373, 22374, 22375, 22376, 22637,
 }
+GEAR = {"2", "4", "9"}  # the item classes weapon, armor and recipe
 DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 VALUE = re.compile(r"'((?:[^'\\]|\\.|'')*)'|([^,()']+)")
 
@@ -66,6 +68,31 @@ def table(sql, name):
         sys.exit(f"no {name} rows")
 
 
+def all_drops(loot, shared, looters):
+    """Every creature that drops each item at any chance, through the shared loot tables too."""
+    points, holds, drops = {}, {}, {}
+    for r in shared:
+        if int(r["mincountOrRef"]) < 0:
+            points.setdefault(r["entry"], set()).add(str(-int(r["mincountOrRef"])))
+        else:
+            holds.setdefault(r["entry"], set()).add(r["item"])
+    for r in loot:
+        creatures, count = looters.get(r["entry"], []), int(r["mincountOrRef"])
+        if count > 0:
+            drops.setdefault(r["item"], set()).update(creatures)
+            continue
+        waiting, seen = [str(-count)], set()
+        while waiting:
+            entry = waiting.pop()
+            if entry in seen:
+                continue
+            seen.add(entry)
+            waiting += points.get(entry, ())
+            for item in holds.get(entry, ()):
+                drops.setdefault(item, set()).update(creatures)
+    return drops
+
+
 def base36(number):
     digits = ""
     while number:
@@ -95,7 +122,7 @@ def main(argv):
     if len(paths) != 1:
         sys.exit(__doc__)
     sql = gzip.open(paths[0], "rt", encoding="utf-8", errors="replace").read()
-    items = {r["entry"]: r for r in table(sql, "item_template")}
+    items = {r["entry"]: {**r, "name": r["name"].replace("\\'", "'")} for r in table(sql, "item_template")}
     looters = {}
     for r in table(sql, "creature_template"):
         looters.setdefault(r["LootId"], []).append(int(r["Entry"]))
@@ -118,7 +145,12 @@ def main(argv):
         if int(r["mincountOrRef"]) > 0 and chance >= MIN_CHANCE:
             drops.setdefault(r["item"], set()).update(looters.get(r["entry"], []))
 
-    quests, kept, wide, named, sold, last = {}, set(), {}, {}, {}, 0
+    quests, kept, wide, named, last = {}, set(), {}, {}, 0
+    # A new quest can ask for any of these, so each one a mob can drop is listed, however rarely.
+    shared = list(table(sql, "reference_loot_template"))
+    dropped = {r["item"] for r in loot + shared if int(r["mincountOrRef"]) > 0}
+    sold = {int(item): items[item]["name"] for item in vended & dropped
+            if item in items and items[item]["bonding"] != QUEST_BOUND}
     for quest in table(sql, "quest_template"):
         last = max(last, int(quest["entry"]))
         for slot in range(1, 5):
@@ -141,12 +173,17 @@ def main(argv):
             quests.setdefault(int(quest["entry"]), []).append((int(item), need))
             kept.add(item)
 
+    # No quest asks for gear or a recipe that drops this widely, and they are most of the list.
+    everywhere = {int(item): items[item]["name"] for item, creatures in all_drops(loot, shared, looters).items()
+                  if len(creatures) > MAX_CREATURES and item in items and item not in kept and item not in vended
+                  and items[item]["bonding"] != QUEST_BOUND and items[item]["class"] not in GEAR}
+
     quest_rows = {quest: ",".join(f"{base36(item)}:{base36(need)}" for item, need in sorted(wants))
                   for quest, wants in sorted(quests.items())}
     item_rows = {int(item): ",".join(base36(npc) for npc in sorted(drops[item])) for item in sorted(kept, key=int)}
     entries = {f"quests[{quest}]": row for quest, row in quest_rows.items()}
     entries.update({f"items[{item}]": row for item, row in item_rows.items()})
-    entries.update({f"common[{item}]": "true" for item in {**wide, **named}})
+    entries.update({f"common[{item}]": "true" for item in {**everywhere, **wide, **named}})
     entries.update({f"sold[{item}]": "true" for item in sold})
 
     old = read_existing()
@@ -163,12 +200,12 @@ def main(argv):
         "-- Each text opens with an empty line, so every row follows a line end.",
         "-- quests: quest ID = item:how many, ... items: item ID = creature, ... Values are in base 36.",
         "-- common: items never to mark or learn, too widely dropped or named on their mobs by the client. last: the highest quest ID in the source.",
-        "-- sold: items a quest asks for that a vendor sells without a limited supply, never to mark or learn.",
+        "-- sold: items a vendor sells without a limited supply that a quest asks for or a mob drops, never to mark or learn.",
         "ns.QUEST_DROPS = {",
         f"\tlast = {last},",
         "\tcommon = {",
     ]
-    lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted({**wide, **named}.items())]
+    lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted({**everywhere, **wide, **named}.items())]
     lines += ["\t},", "\tsold = {"]
     lines += [f"\t\t[{item}] = true, -- {name}" for item, name in sorted(sold.items())]
     lines += ["\t},"]
