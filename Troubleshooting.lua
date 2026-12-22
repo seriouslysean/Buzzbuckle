@@ -394,7 +394,8 @@ local lookAgain = toolkit:Coalesce(ns.module, AskListed, nil, "quest sources log
 -- question unit read: for each plate and target, what do the tooltip and the game's yes or no say, and does the plate's UnitFrame exist yet?
 local function UnitRead(unit, why)
 	local started = debugprofilestop()
-	local need, source, kind = ns.Need(unit)
+	local _, attackable = ns.Creature(unit)
+	local need, source, kind = ns.ReadNeed(unit, attackable)
 	local ms = debugprofilestop() - started
 	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	toolkit:Trace(ns.module, "unit read", "why", why, "unit", unit, "npc", NPC(unit), "need", toolkit.Describe(need),
