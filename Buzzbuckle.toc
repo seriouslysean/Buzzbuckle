@@ -25,4 +25,6 @@ Settings.lua
 Data\QuestDrops.lua
 Drops.lua
 Marks.lua
+#@debug@
 Troubleshooting.lua
+#@end-debug@

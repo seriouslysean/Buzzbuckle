@@ -43,14 +43,6 @@ local function Letters(text)
 	return (text:gsub("%d+/%d+", "", 1):gsub("\239\188\154", ""):gsub("\194\160", ""):gsub("[%s%p]", ""))
 end
 
---@debug@
--- Whether a quest's text names this item.
-function ns.NameFits(text, item)
-	local letters = Letters(text)
-	return letters ~= "" and letters == Letters(C_Item.GetItemNameByID(item))
-end
---@end-debug@
-
 -- Creature ID to true, for what the seed says drops an item.
 function ns.SeedCreatures(item)
 	local creatures = seedCreatures[item]
@@ -120,11 +112,11 @@ function ns.ReadDrops()
 	-- The log counts a quest under a header collapsed since login and does not list it, so nothing here sees it change.
 	return changed or watched < quests or not SameKeys(needed, neededBefore)
 end
+ns.ReadDrops = toolkit:Timed(ns.module, "drops read", ns.ReadDrops)
 
 -- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
 -- name the rest.
 local function FindKnown()
-	local started = ns.Perf and debugprofilestop()
 	for id in seed.quests:gmatch("\n(%d+)=") do
 		local questID = tonumber(id)
 		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
@@ -132,8 +124,8 @@ local function FindKnown()
 	for questID in pairs(ns.db.drops) do
 		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
 	end
-	if ns.Perf then ns.Perf("find known", started) end
 end
+FindKnown = toolkit:Timed(ns.module, "find known", FindKnown)
 
 local function Remember(questID)
 	if toolkit.Readable(questID) then active[questID] = true end
@@ -185,9 +177,7 @@ local function Learn(want, item, creature, guid)
 		drop.mobs[creature] = true
 		Announce(item, guid)
 	end
-	--@debug@
-	toolkit:Trace(ns.module, "drop learned", "quest", want.quest, "item", item, "creature", creature, "listed", listed == true)
-	--@end-debug@
+	ns.module.log.beta("drop learned", "quest", want.quest, "item", item, "creature", creature, "listed", listed == true)
 	ns.RefreshLater()
 end
 
