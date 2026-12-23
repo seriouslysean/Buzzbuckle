@@ -19,7 +19,7 @@ local function Row(text, id)
 end
 
 -- Item ID to how many, for what the seed says a quest asks for.
-function ns.SeedWants(questID)
+local function SeedWants(questID)
 	local wants = seedWants[questID]
 	if not wants then
 		wants = {}
@@ -75,6 +75,11 @@ local function SameKeys(a, b)
 	return true
 end
 
+-- The bags can catch up after the count that finished an item, and no quest event need follow. The marks
+-- listen to no bag event, so a finished objective is read once more. Another one that finishes meanwhile starts the wait again.
+local BAGS_SECONDS, BAGS_LONGEST = 1, 5
+local ReadAgain = toolkit:Coalesce(ns.module, function() ns.RefreshLater() end, BAGS_SECONDS, "bags read", BAGS_LONGEST)
+
 -- Whether anything the marks read of the player's own quests changed since the last read.
 function ns.ReadDrops()
 	if ns.db.enabled == false then return false end
@@ -102,11 +107,14 @@ function ns.ReadDrops()
 			local objectives, short = C_QuestLog.GetQuestObjectives(questID) or {}, false
 			for _, objective in ipairs(objectives) do short = short or objective.type == "item" and not objective.finished end
 			if short then
-				for item, need in pairs(ns.SeedWants(questID)) do NeedDrops(item, need) end
+				for item, need in pairs(SeedWants(questID)) do NeedDrops(item, need) end
 				for item, drop in pairs(ns.db.drops[questID] or {}) do NeedDrops(item, drop.need, drop.mobs) end
 			end
-			local state = State(questID, objectives)
-			if states[questID] ~= state then states[questID], changed = state, true end
+			local before, state = states[questID], State(questID, objectives)
+			if before ~= state then
+				states[questID], changed = state, true
+				if before and short then ReadAgain() end
+			end
 		end
 	end
 	-- The log counts a quest under a header collapsed since login and does not list it, so nothing here sees it change.

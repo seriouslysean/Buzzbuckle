@@ -32,6 +32,8 @@ local function Load(quest, looted, item)
 	UnitGUID = function() return BODY end
 	UnitName = function() return "Lasher" end
 	UnitCanAttack = function() return true end
+	client.timers = {}
+	C_Timer = { After = function(seconds, run) table.insert(client.timers, { seconds = seconds, run = run }) end }
 	local ns = {}
 	for _, file in ipairs(FILES) do assert(loadfile(file))(ADDON, ns) end
 	for _, waiting in ipairs(client.loaded or {}) do
@@ -80,5 +82,46 @@ describe("a known drop", function()
 			UnitCanAttack = function() return attackable end
 			assert(ns.Need("target", ns.Creature("target")) == attackable, "attackable " .. tostring(attackable))
 		end
+	end)
+end)
+
+describe("the last piece of one item, with another still short", function()
+	-- Regression: the count finished before the bags held the piece, and nothing read them again, so the item's mobs kept a mark.
+	it("unmarks its mobs once the bags catch up", function()
+		local STEW, EYE, MURLOC = 38, 730, 126 -- Westfall Stew, Murloc Eye and a creature the seed holds for it alone
+		local ns, client = Load(STEW)
+		ns.UpdateTarget = function() end -- the stand-in client has no scale for the target frame
+		local eyes, finished = 2, false
+		C_Item.GetItemCount = function(item) return item == EYE and eyes or 0 end
+		C_QuestLog.GetQuestObjectives = function()
+			return { { type = "item", finished = finished }, { type = "item", finished = false } }
+		end
+		local now = 0
+		GetTime = function() return now end
+		-- Runs every timer of that many seconds or fewer, then the frame after it.
+		local function Pass(seconds)
+			now = now + seconds
+			local waiting = client.timers
+			client.timers = {}
+			for _, timer in ipairs(waiting) do
+				if timer.seconds <= seconds then timer.run() else table.insert(client.timers, timer) end
+			end
+			for _, frame in ipairs(client.frames) do
+				if frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, seconds) end
+			end
+		end
+		client.Fire("QUEST_LOG_UPDATE") -- the two objectives, neither finished
+		Pass(0)
+		Pass(1)
+		Pass(0)
+		assert(#client.timers == 0, "nothing waits before the finish")
+		finished = true
+		client.Fire("QUEST_LOG_UPDATE")
+		Pass(0)
+		assert(ns.DropNeeded(MURLOC), "the bags are still one short")
+		eyes = 3
+		Pass(1) -- the wait
+		Pass(0) -- the redraw it asks for
+		assert(not ns.DropNeeded(MURLOC), "the bags hold them all")
 	end)
 end)

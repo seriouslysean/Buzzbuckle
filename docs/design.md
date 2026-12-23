@@ -45,18 +45,19 @@
 - Call the kind unsure when those objectives differ in kind.
 - Map `monster` to kill, `item` to loot, and `object` and `event` to use.
 - Add mobs that drop an ordinary item the quest still lacks, by creature ID from `Data/QuestDrops.lua`. The client's tooltip names some of them itself (quest 384, creature 1125) and not others (quest 555, creature 2408, 169 reads, build 71346). What decides it is in docs/dev.md.
-- Ship only the rows the client leaves out. The list still holds more than those. The working log's `list check` and `ask ahead` lines show which can go.
+- Ship only the rows the client leaves out. The list still holds more than those. The client's cache shows which can go ([dev.md](dev.md)).
 - Learn a new quest's drops from the player's own loot ([data.md](data.md)).
 - Leave out items that drop almost everywhere, such as cloth.
 - Leave the drops out for a unit the player cannot attack, such as a friendly quest giver on the list. Only its tooltip counts.
 - Leave out items a vendor sells without a limited supply. The shipped list names each one a quest asks for or a mob drops (175). Refreshing Spring Water is sold by 151 vendors and drops from 247 kinds of mob, 43 of them at 5% or more (cmangos classic-db z2815).
   - Nothing the client gives tells a sold item from a drop. `C_Item.GetItemInfo` has a sell price only, the tooltip's one price line is the sell price, and no API takes an item ID without an open vendor (Blizzard source, 1.60.1, 71427).
-  - The closest rule from an item's facts (white, never binds, stacks, food, drink or trade goods) catches 42 of 57 vendor-sold quest items and 120 of 2,503 others (cmangos z2815). The working build logs `item facts` at loot and at vendors, to test for a better one.
+  - The closest rule from an item's facts (white, never binds, stacks, food, drink or trade goods) catches 42 of 57 vendor-sold quest items and 120 of 2,503 others (cmangos z2815). No better one was found in 542 reads of items at loot and at vendors (Deck, 2026-12).
   - Keep marking what only a limited supply carries, since it runs out. 18 quest items, such as Peacebloom and Felcloth.
 - Show loot when a mob is needed for both a kill and a drop: it must die to be looted.
 - Fall back to `C_QuestLog.UnitIsRelatedToActiveQuest` when a field is hidden. Its kind is unsure.
 - Count a hidden answer as no.
 - Read on plate add, on target change, and once a frame after a change a mark depends on.
+- Read the drops again a second after an objective finishes on a quest still short of another item, since the bags can catch up after the count (Deck, 2026-12-12).
 - Read only the target again for a quest count that only moved. A mark depends on which quests are held, which objectives are finished, whether a quest failed, which drops are short, the group, a party member's quests and the options.
 - Read one unit again when its hostility, rank or name changes, since a mob can turn into another.
 - Read one tooltip for each kind of mob, by creature ID, name and whether the player can attack it. Forget every answer when a change a mark depends on comes, and at a loading screen. 81% of 16,342 logged reads were of a kind already read since the last quest change (Deck, 2026-12).
