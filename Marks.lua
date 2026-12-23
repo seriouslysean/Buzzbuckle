@@ -138,7 +138,7 @@ local function TooltipNeed(unit)
 		elseif kind == LINE.QuestPlayer then
 			if Hidden(line.guid) then return Fallback(unit, need, needed, friend, friendNeeded) end
 			ours = line.guid == nil or line.guid == player
-		elseif kind == LINE.QuestObjective and (ours or ns.db.markFriends ~= false) then
+		elseif kind == LINE.QuestObjective and (ours or ns.options.markFriends ~= false) then
 			if ours and Hidden(line.completed) then return Fallback(unit, need, needed, friend, friendNeeded) end
 			if ours and line.completed == false then
 				need, needed = true, Stronger(needed, QuestKind(questID, line.numRequired))
@@ -217,9 +217,9 @@ end
 -- place is the option for where the mark goes. One that is off costs no read. The last two returns are for the log. They say
 -- why, and where the need was read.
 local function Wanted(unit, place)
-	if ns.db.enabled == false or ns.db[place] == false then return false, nil, nil, "off" end
+	if ns.options.enabled == false or ns.options[place] == false then return false, nil, nil, "off" end
 	if not Markable(unit) then return false end
-	local test = ns.module.log.WORKING and ns.db.testIcon
+	local test = ns.module.log.WORKING and ns.options.testIcon
 	if test and test ~= "off" then
 		if test == "party" then return true, "kill", true, "test" end
 		return true, test, nil, "test"
@@ -394,7 +394,7 @@ end
 -- In a group, any quest event may follow a member's progress, and only the tooltips tell what a member needs.
 function ns.RefreshLater()
 	dropsChanged = true
-	if ns.db.markFriends ~= false and IsInGroup() then marksChanged = true end
+	if ns.options.markFriends ~= false and IsInGroup() then marksChanged = true end
 	RunRedraw()
 end
 
@@ -426,7 +426,7 @@ end
 local function QuestLogChanged(unit)
 	if unit == "player" then
 		ns.RefreshLater()
-	elseif ns.db.markFriends ~= false and unit:find("^party%d") then
+	elseif ns.options.markFriends ~= false and unit:find("^party%d") then
 		RedrawLater()
 	end
 end

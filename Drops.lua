@@ -82,7 +82,7 @@ local ReadAgain = toolkit:Coalesce(ns.module, function() ns.RefreshLater() end, 
 
 -- Whether anything the marks read of the player's own quests changed since the last read.
 function ns.ReadDrops()
-	if ns.db.enabled == false then return false end
+	if ns.options.enabled == false then return false end
 	local changed = false
 	needed, neededBefore = neededBefore, needed
 	wipe(needed)
@@ -145,7 +145,7 @@ end
 
 -- The looted body's own GUID asks for its name, in the client's language. The client hides it inside a dungeon.
 local function Announce(item, guid)
-	if ns.db.chatAlerts == false then return end
+	if ns.options.chatAlerts == false then return end
 	local data = C_TooltipInfo.GetHyperlink("unit:" .. guid)
 	local line = data and toolkit.Readable(data.lines) and data.lines[1]
 	local name = line and toolkit.Readable(line.leftText) and line.leftText or ""
@@ -193,7 +193,7 @@ end
 -- client's own, so every language works. The client links a quest-bound item to its mobs itself. A second read of one window
 -- changes nothing.
 local function ReadLoot()
-	local open = ns.db.enabled ~= false and OpenWants()
+	local open = ns.options.enabled ~= false and OpenWants()
 	if not open then return end
 	for slot = 1, GetNumLootItems() do
 		local _, name, _, _, _, _, questItem = GetLootSlotInfo(slot)
