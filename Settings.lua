@@ -22,7 +22,7 @@ function ns.InitSettings()
 		} },
 	}
 	if ns.testIconSection then table.insert(sections, ns.testIconSection) end -- Troubleshooting.lua
-	toolkit:BuildOptions(module, ns.db, sections)
+	toolkit:BuildOptions(module, ns.options, sections)
 	toolkit:RegisterCommands(module, ns.commands)
 	toolkit:FinishModule(module)
 end

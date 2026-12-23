@@ -9,8 +9,8 @@ ns.module = ns.toolkit:NewModule(addonName, "WARRIOR")
 -- What a report of a missing or wrong mark needs.
 ns.module.stateCVars = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "SoftTargetNameplateEnemy" }
 function ns.module.state()
-	return "enabled", ns.db.enabled ~= false, "plates", ns.db.markPlates ~= false, "target", ns.db.markTarget ~= false,
-		"party", ns.db.markFriends ~= false, "gamepad_ui", ns.toolkit.IsGamepadUI()
+	return "enabled", ns.options.enabled ~= false, "plates", ns.options.markPlates ~= false, "target", ns.options.markTarget ~= false,
+		"party", ns.options.markFriends ~= false, "gamepad_ui", ns.toolkit.IsGamepadUI()
 end
 
 local migrations = {}
@@ -23,7 +23,10 @@ end
 -- Saved data is read here only, once the game has loaded it. The kit runs the migrations (one function per
 -- schema step, in order) and fills the defaults.
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
-	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 5, oldest = 4, migrations = migrations, defaults = { drops = {} } })
+	ns.db = ns.toolkit:LoadSaved(ns.module, addonName .. "DB", { schema = 5, oldest = 4, migrations = migrations, defaults = { drops = {} },
+		character = addonName .. "CharDB" })
+	-- Every option is read here. They are the account's, unless the character keeps its own (toolkit docs/rules.md, "Saved data").
+	ns.options = ns.toolkit:CharacterSettings(ns.module, ns.db)
 	ns.PruneDrops()
 	ns.InitSettings()
 	ns.toolkit:StartLog(ns.module, ns.db, { working = ns.workingEvents }) -- Troubleshooting.lua

@@ -13,10 +13,13 @@ local FILES = { "Libs/LibStub/LibStub.lua", "Libs/AceLocale-3.0/AceLocale-3.0.lu
 	"Locales/enUS.lua", "Core.lua", "Voice.lua", "Settings.lua", "Data/QuestDrops.lua", "Drops.lua", "Marks.lua" }
 
 -- A fresh copy of the addon, on a quest that asks for NEED Dewy Fronds. The loot window holds one item from BODY.
-local function Load(quest, looted, item)
+-- character is the save of a character that keeps its own options.
+local function Load(quest, looted, item, character)
+	rawset(_G, "LibStub", nil) -- a kept kit hands back the last copy's module
 	rawset(_G, "BuzzbuckleDB", nil)
+	rawset(_G, "BuzzbuckleCharDB", character)
 	local client = dofile("Libs/JigBoltgripToolkit/tests/stubs.lua")
-	client.unset.BuzzbuckleDB = true
+	client.unset.BuzzbuckleDB, client.unset.BuzzbuckleCharDB = true, true
 	OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION = "%s (Optional)"
 	C_QuestLog = { IsOnQuest = function(id) return id == quest end, GetNumQuestLogEntries = function() return 1, 1 end,
 		GetQuestIDForLogIndex = function() return quest end, IsFailed = function() return false end,
@@ -39,7 +42,7 @@ local function Load(quest, looted, item)
 	for _, waiting in ipairs(client.loaded or {}) do
 		if waiting.name == ADDON then waiting.callback() end
 	end
-	ns.db.chatAlerts = false -- the stand-in client has no item names to say
+	ns.options.chatAlerts = false -- the stand-in client has no item names to say
 	ns.ReadDrops()
 	return ns, client
 end
@@ -123,5 +126,20 @@ describe("the last piece of one item, with another still short", function()
 		Pass(1) -- the wait
 		Pass(0) -- the redraw it asks for
 		assert(not ns.DropNeeded(MURLOC), "the bags hold them all")
+	end)
+end)
+
+describe("a character with its own options", function()
+	-- Regression: the plate and target switches were read from the account's save, whatever the character chose. The key is put
+	-- together as it runs, so conformance does not see it.
+	it("reads no unit for a mark that character turned off", function()
+		for _, own in ipairs({ true, false }) do
+			local _, client = Load(NEW, "Dewy Frond", nil, { schema = 5, characterSettings = own, settings = { markPlates = false } })
+			local read = false
+			C_NamePlate = { GetNamePlateForUnit = function() return {} end }
+			UnitExists = function() read = true return false end
+			client.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+			assert(read ~= own, "character settings " .. tostring(own))
+		end
 	end)
 end)

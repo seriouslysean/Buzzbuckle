@@ -8,6 +8,7 @@
 ## X-Website: https://github.com/seriouslysean/Buzzbuckle
 ## X-Curse-Project-ID: 1882824
 ## SavedVariables: BuzzbuckleDB
+## SavedVariablesPerCharacter: BuzzbuckleCharDB
 ## IconTexture: Interface\AddOns\Buzzbuckle\Art\Icon
 ## AddonCompartmentFunc: JigBoltgripToolkit_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: JigBoltgripToolkit_OnAddonCompartmentEnter
