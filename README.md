@@ -29,6 +29,8 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 
 You'll find these under AddOns, in Jig Boltgrip's Toolkit.
 
+**Character Specific Settings** lets one character keep its own settings.
+
 **Enable Buzzbuckle** turns it all on or off. Off also stops learning quest drops.
 
 **Show Marks on Nameplates** and **Show Mark on Target Frame** turn each mark on or off.
