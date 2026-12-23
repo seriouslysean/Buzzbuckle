@@ -14,6 +14,7 @@ The order is the game's own data, then the seed, then the player's own loot.
 - Options: `BuzzbuckleDB.enabled`, `markPlates`, `markTarget`, `markFriends` and `chatAlerts`, each true or false.
 - A character's own options: the same keys in `BuzzbuckleCharDB.settings`, in use while `BuzzbuckleCharDB.characterSettings` is true (toolkit decision 0144). The learned drops stay account-wide.
 - The kit keeps `schema` and the log (`log`, `logLevel`) in the same table (toolkit docs/rules.md, "Saved data", "Logging").
+- The kit numbers the characters for the log: `BuzzbuckleDB.characters` is how many it has numbered, and `BuzzbuckleCharDB.character` is this one's number. `BuzzbuckleCharDB` has its own `schema`.
 - All of it holds IDs, counts, switches and the log only.
 - Ship and save no names. They are localized.
 
