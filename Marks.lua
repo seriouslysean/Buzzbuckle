@@ -163,8 +163,8 @@ function ns.Creature(unit)
 	return id, attackable
 end
 
--- The need as the client gives it now. The log reads this one, so it can show an answer that went stale.
-function ns.ReadNeed(unit, id, attackable)
+-- The need as the client gives it now.
+local function ReadNeed(unit, id, attackable)
 	-- A unit the player cannot attack has no loot to take.
 	if attackable ~= false and ns.DropNeeded(id) then return true, "drops", "loot" end
 	return TooltipNeed(unit)
@@ -173,11 +173,11 @@ end
 function ns.Need(unit, id, attackable)
 	local name = UnitName(unit)
 	local held = id and attackable ~= nil and toolkit.Readable(name) and answers[attackable]
-	if not held then return ns.ReadNeed(unit, id, attackable) end
+	if not held then return ReadNeed(unit, id, attackable) end
 	local answer = held[id]
 	if not answer or answer.name ~= name then
 		answer = { name = name }
-		answer.need, answer.source, answer.kind, answer.friend = ns.ReadNeed(unit, id, attackable)
+		answer.need, answer.source, answer.kind, answer.friend = ReadNeed(unit, id, attackable)
 		-- The game's yes or no stands in for a line the client hides, which can open with no quest change.
 		if answer.source ~= "related" then held[id] = answer end
 	end
