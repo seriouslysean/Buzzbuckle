@@ -2,7 +2,7 @@
 
 Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and lets you know.
 
-> The name's Jig Boltgrip! I make gadgets to make my life easier. Why, you ask? It's simple. I may be smart, but I'm a warrior at heart. Every second saved is another for smashing!
+> The name's Jig Boltgrip! When something bugs me, I make a gadget for it. Why, you ask? It's simple. I may be smart, but I'm a warrior at heart. Every second saved is another for smashing!
 >
 > Yesterday, a cook asked me to find spider legs. I squashed every spider in the area and most didn't have any! Guessing wasn't working, so I crammed a resonance amplifier into my belt buckle. Now it buzzes when I'm near one, so I can keep swinging!
 
