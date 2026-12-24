@@ -19,9 +19,8 @@ Sick of smashing mobs that might not have what you need? Buzzbuckle tunes in and
 
 ## Features
 
-- Shows which enemies and NPCs your quests still need, on their nameplate and your target frame
-- Tells you whether to attack, loot or use
-- Shows a faded mark for what only your party needs
+- Marks the enemies and NPCs your quests still need, and whether to attack, loot or use them
+- Fades the mark for what only your party needs
 - Knows quest drops the game doesn't tell you about
 - Works with a controller
 
