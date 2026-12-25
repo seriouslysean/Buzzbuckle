@@ -18,6 +18,7 @@
 - Mark loot with the loot bag.
 - Mark use with the interact gear.
 - Mark a needed unit the player cannot attack with the gear. Once it can be attacked, mark it with the sword, whatever the quest wants.
+- Keep that sword to the one unit that turned, by its GUID. Every hostile mob of a kind in sight can turn friendly for a while (creatures 2168 and 2169, Deck, 2026-12-19), and the rest keep their own icon.
 - Mark an unsure kind with the quest "!".
 - Keep the icons in Blizzard's own colors.
 - Skip players, game objects and the dead.
@@ -62,6 +63,7 @@
 - Read one unit again when its hostility, rank or name changes, since a mob can turn into another.
 - Read one tooltip for each kind of mob, by creature ID, name and whether the player can attack it. Forget every answer when a change a mark depends on comes, and at a loading screen. 81% of 16,342 logged reads were of a kind already read since the last quest change (Deck, 2026-12).
 - Keep no answer read while the client hides the ID or the name, and none that rests on the game's yes or no.
+- Look up the quests with known drops by ID each time the log's length changes and it lists fewer quests than it counts. The log lists none under a collapsed header. Ask then and not at the loading screen, where a first login found none of six new quests and a later one all (Deck, 2026-12-24).
 - Read every mark again on each quest event in a group, since only the tooltips tell what a member needs. The same while the log holds a quest it does not list, under a header collapsed since login.
 
 ## Blizzard's form
@@ -76,10 +78,10 @@
 - A quest mark on every needed unit's plate and target frame.
   - Blizzard's way: the target frame's `QuestIcon`, for quest bosses only. Forever's plates show no quest mark.
   - Ours: a mark left of the plate's health bar and left of the target frame's name bar, the plate's sized and placed by the Deck measurements under "What it does" (2026-12-12 and 2026-12-13, builds 71346 and 71427), the target's matched to it (2026-12-18).
-  - Approved 2026-12-09.
+  - Why: Forever marks no quest units itself, so a player tells them apart only by reading each tooltip.
   - Return when Forever's plates or target frame mark quest units themselves.
 - An icon per kind (kill, loot, use, unsure), in the level box's place on the left.
   - Blizzard's way: one quest icon, whatever the quest wants.
   - Ours: the soft-target cursor atlases, in Blizzard's colors.
-  - Approved 2026-12-11.
+  - Why: one icon can't say whether to kill, loot or use.
   - Return when Blizzard marks what a quest wants of a unit.

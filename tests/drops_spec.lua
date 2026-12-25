@@ -32,6 +32,7 @@ local function Load(quest, looted, item, character)
 	GetLootSlotLink = function() return "item:" .. ITEM end
 	GetLootSourceInfo = function() return BODY, 1 end
 	C_TooltipInfo = { GetUnit = function() return { lines = {} } end }
+	Enum.TooltipDataLineType = { QuestTitle = 1, QuestPlayer = 2, QuestObjective = 3 }
 	UnitGUID = function() return BODY end
 	UnitName = function() return "Lasher" end
 	UnitCanAttack = function() return true end
@@ -141,5 +142,55 @@ describe("a character with its own options", function()
 			client.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
 			assert(read ~= own, "character settings " .. tostring(own))
 		end
+	end)
+end)
+
+describe("a listed quest under a collapsed header", function()
+	-- Regression: known quests were asked for at the loading screen alone, so a log that filled after it left their mobs unmarked.
+	it("marks its mobs once the log fills", function()
+		local STEW, MURLOC = 38, 126 -- Westfall Stew and a creature the seed holds for it
+		local ns = Load(STEW)
+		local filled = false
+		C_QuestLog.GetNumQuestLogEntries = function() if filled then return 1, 1 end return 0, 0 end
+		C_QuestLog.GetQuestIDForLogIndex = function() return 0 end
+		C_QuestLog.IsOnQuest = function(id) return filled and id == STEW end
+		ns.ReadDrops()
+		assert(not ns.DropNeeded(MURLOC), "nothing is known of an empty log")
+		filled = true
+		ns.ReadDrops()
+		assert(ns.DropNeeded(MURLOC), "the quest is found by its ID")
+	end)
+end)
+
+describe("a mob that turned friendly for a while", function()
+	-- Regression: one friendly read gave every mob of its kind the sword for the session, whatever the quest wanted of them.
+	it("changes the icon of that mob alone", function()
+		local atlas
+		local function Nothing() end
+		local icon = setmetatable({ SetAtlas = function(_, name) atlas = name end }, { __index = function() return Nothing end })
+		local mark = { icon = icon, SetSize = Nothing, SetParent = Nothing, SetPoint = Nothing, ClearAllPoints = Nothing, Show = Nothing }
+		-- Marks.lua keeps these as it loads.
+		CreateUnsecuredFramePool = function() return { Acquire = function() return mark end } end
+		for _, name in ipairs({ "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead" }) do rawset(_G, name, function() return false end) end
+		local _, client = Load(NEW, "Dewy Frond")
+		NamePlateSetupOptions = {}
+		C_NamePlate = { GetNamePlateForUnit = function(unit) return { unit = unit } end }
+		UnitExists = function() return true end
+		UnitIsTapDenied = function() return false end
+		C_TooltipInfo.GetUnit = function()
+			return { lines = { { type = 1, id = NEW }, { type = 3, completed = false, numRequired = NEED } } }
+		end
+		local friendly, other = "Creature-0-1-1-1-4001-0000000001", "Creature-0-1-1-1-4001-0000000002"
+		local function Icon(guid, attackable)
+			atlas = nil
+			UnitGUID = function() return guid end
+			UnitCanAttack = function() return attackable end
+			client.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+			assert(#client.errors == 0, client.errors[1])
+			return atlas
+		end
+		assert(Icon(friendly, false) == "Crosshair_interact_32", "friendly")
+		assert(Icon(friendly, true) == "Crosshair_Attack_32", "the same mob, hostile again")
+		assert(Icon(other, true) == "Crosshair_pickup_32", "another of its kind")
 	end)
 end)
