@@ -197,15 +197,18 @@ local function Markable(unit)
 end
 
 -- A unit the player cannot attack wants an interaction first, a talk or a quest item used on it. One that then turns
--- hostile shows the sword, whatever the quest wants of it, so the two steps read apart. Kept by creature ID for the session.
+-- hostile shows the sword, whatever the quest wants of it, so the two steps read apart. Kept by the unit's own GUID, since
+-- every hostile mob of a kind in sight can turn friendly for a while (docs/design.md).
 local interactFirst = {}
-local function ActionKind(id, attackable, kind)
+local function ActionKind(unit, attackable, kind)
 	if attackable == nil then return kind end
+	local guid = UnitGUID(unit)
+	if not toolkit.Readable(guid) then guid = nil end
 	if not attackable then
-		if id then interactFirst[id] = true end
+		if guid then interactFirst[guid] = true end
 		return "use"
 	end
-	return id and interactFirst[id] and "kill" or kind
+	return guid and interactFirst[guid] and "kill" or kind
 end
 
 -- A mob someone outside the group tagged gives the player no kill and no loot. UNIT_FACTION fires when that changes.
@@ -227,7 +230,7 @@ local function Wanted(unit, place)
 	local id, attackable = ns.Creature(unit)
 	local need, source, kind, friend = ns.Need(unit, id, attackable)
 	if not need then return false, nil, nil, "not_needed", source end
-	kind = ActionKind(id, attackable, kind)
+	kind = ActionKind(unit, attackable, kind)
 	if (kind == "kill" or kind == "loot") and TaggedByOthers(unit) then return false, kind, friend, "tagged", source end
 	return true, kind, friend, "needed", source
 end
@@ -237,9 +240,8 @@ local function PlaceOnPlate(mark, plate)
 	local frame = plate.UnitFrame or plate
 	local bar = plate.UnitFrame and plate.UnitFrame.HealthBarsContainer and plate.UnitFrame.HealthBarsContainer.healthBar
 	-- The elite icon and the raid icon stand left of the bar and close up when hidden. Blizzard hangs its buff list on them
-	-- the same way (Blizzard_NamePlates/Blizzard_NamePlates.xml, BuffListFrame). On a name-only plate they sit above the name.
+	-- the same way (Blizzard_NamePlates/Blizzard_NamePlates.xml, BuffListFrame).
 	local icons = frame.ClassificationFrame
-	if icons and frame.IsShowOnlyName and frame:IsShowOnlyName() then icons = nil end
 	local anchor = icons or bar or frame
 	if mark.anchor ~= anchor then
 		mark.anchor = anchor

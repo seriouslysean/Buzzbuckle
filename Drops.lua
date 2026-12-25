@@ -80,6 +80,19 @@ end
 local BAGS_SECONDS, BAGS_LONGEST = 1, 5
 local ReadAgain = toolkit:Coalesce(ns.module, function() ns.RefreshLater() end, BAGS_SECONDS, "bags read", BAGS_LONGEST)
 
+-- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
+-- name the rest.
+local function FindKnown()
+	for id in seed.quests:gmatch("\n(%d+)=") do
+		local questID = tonumber(id)
+		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+	end
+	for questID in pairs(ns.db.drops) do
+		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+	end
+end
+FindKnown = toolkit:Timed(ns.module, "find known", FindKnown)
+
 -- Whether anything the marks read of the player's own quests changed since the last read.
 function ns.ReadDrops()
 	if ns.options.enabled == false then return false end
@@ -91,10 +104,13 @@ function ns.ReadDrops()
 	if lines ~= listedLines or quests ~= listedQuests then
 		changed = quests ~= listedQuests
 		listedLines, listedQuests = lines, quests
+		local listed = 0
 		for index = 1, lines do
 			local questID = C_QuestLog.GetQuestIDForLogIndex(index)
-			if questID and questID > 0 then active[questID] = true end -- a header has 0
+			if questID and questID > 0 then active[questID], listed = true, listed + 1 end -- a header has 0
 		end
+		-- Asked here, not at the loading screen. A first login's quests may not be there yet (docs/design.md).
+		if listed < quests then FindKnown() end
 	end
 	local watched = 0
 	for questID in pairs(active) do
@@ -121,19 +137,6 @@ function ns.ReadDrops()
 	return changed or watched < quests or not SameKeys(needed, neededBefore)
 end
 ns.ReadDrops = toolkit:Timed(ns.module, "drops read", ns.ReadDrops)
-
--- The log lists no quest under a collapsed header, so the quests with known drops are asked for by ID, and the events
--- name the rest.
-local function FindKnown()
-	for id in seed.quests:gmatch("\n(%d+)=") do
-		local questID = tonumber(id)
-		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
-	end
-	for questID in pairs(ns.db.drops) do
-		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
-	end
-end
-FindKnown = toolkit:Timed(ns.module, "find known", FindKnown)
 
 local function Remember(questID)
 	if toolkit.Readable(questID) then active[questID] = true end
@@ -216,7 +219,6 @@ end
 toolkit:EventFrame(ns.module, {
 	-- Auto loot can raise it and no LOOT_OPENED. It comes before the item reaches the bags.
 	LOOT_READY = ReadLoot,
-	PLAYER_ENTERING_WORLD = FindKnown,
 	QUEST_ACCEPTED = Remember,
 	QUEST_WATCH_UPDATE = Remember,
 })
