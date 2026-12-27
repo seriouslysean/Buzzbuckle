@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.1.0-beta.2 (2026-12-26)
+
+### Changed
+
+- Quest drops Buzzbuckle learned in the last beta are cleared once. The drops it ships with stay, and it learns the rest again as you loot for quests new to Forever
+- Quest drops are no longer shared with your party, guild and friends, and Track Drops From is gone from the options
+- When you loot an item for a quest new to Forever, one drop is now enough to mark that kind of mob. Before, it could take several
+
+### Added
+
+- Keep one character's options its own, with Character Specific Settings in Options
+
+### Fixed
+
+- Some friendly NPCs had the gear mark, as if a quest wanted you to use something on them. They no longer do
+- When a quest wanted several items and you finished one, mobs that only drop that one could keep their mark. Now it goes within a few seconds
+- After a mob you need had been friendly for a moment, every mob of its kind could show the sword instead of its own mark. Now only that mob does
+- After you logged in, mobs for a quest under a collapsed header in your quest log could be missing their mark. They have it now
+
 ## v0.1.0-beta.1 (2026-12-21)
 
 ### Added
