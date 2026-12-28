@@ -29,6 +29,12 @@
 - Say one line in chat the first time the player's own loot shows that a kind of mob drops an item a quest wants, behind "Show Chat Alerts".
 - Say nothing for a drop the seed already holds.
 - Never post quest progress in chat.
+- Add the quest and its count to the tooltip of a mob that drops an ordinary item, where the game's tooltip names no quest.
+  - Match the game's own lines exactly, or add none. Hand the game's function (`ProcessLineData`) the same line types, the game's quest title and its objective text.
+  - Place them last, under the creature type. Seen on a Stormscale Myrmidon (Deck, 2026-12-19).
+  - Leave out a quest the tooltip names already, and one the player failed.
+  - Add none in a group yet. The game names each member there, and how is still to be read.
+  - Add none in a dungeon, where the game hides which mob it is.
 - Ship the drop list on for everyone, the third exception kit decision 0021 names. It is for the mobs the client's tooltip does not name.
 - Share no drops. Two saves had learned no creature to send, in 199 Deck sessions with sharing on (2026-12-21). Bring it back when a save holds drops worth sending.
 - Give no switch per kind of mark.

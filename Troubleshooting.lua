@@ -166,6 +166,36 @@ local function FailedQuests()
 	ns.module.log.working("failed quest", "quests", quests, "creature", creature, "related", related, "listed", listed)
 end
 
+-- question quest tooltip: do the quest lines Tooltip.lua adds look like the game's own? It says each line's type, color and
+-- finished state on a mob the game names a quest for, what follows them, and the same for the game's party progress lines.
+local function LineLook(lines)
+	local looks = {}
+	for _, line in ipairs(toolkit.Readable(lines) and lines or {}) do
+		local color = line.leftColor
+		if toolkit.Readable(line.type) then
+			table.insert(looks, ("%d:%s:%s"):format(line.type, toolkit.Readable(color) and color:GenerateHexColor() or "-",
+				toolkit.Describe(line.completed)))
+		end
+	end
+	return table.concat(looks, ",")
+end
+
+local tooltipLooks = {} -- each look, so one is logged once a session
+TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
+	if tooltip ~= GameTooltip or not toolkit.Readable(data.lines) then return end
+	for _, line in ipairs(data.lines) do
+		if toolkit.Readable(line.type) and line.type == LINE.QuestTitle and toolkit.Readable(line.id) then
+			local progress = C_TooltipInfo.GetQuestPartyProgress(line.id)
+			local look, party = LineLook(data.lines), LineLook(progress and progress.lines)
+			if tooltipLooks[look .. " " .. party] then return end
+			tooltipLooks[look .. " " .. party] = true
+			return ns.module.log.working("quest tooltip", "by", "game", "creature", select(2, toolkit.GUID(data.guid)), "quest", line.id,
+				"group", IsInGroup(), "lines", look, "party", party)
+		end
+	end
+end)
+toolkit:PictureWhen(ns.module, { { "tooltip game", "quest tooltip", by = "game" }, { "tooltip ours", "quest tooltip", by = "ours" } })
+
 -- Core.lua starts the log with these.
 ns.workingEvents = {
 	PLAYER_ENTERING_WORLD = ItemTexts,
