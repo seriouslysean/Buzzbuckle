@@ -128,10 +128,50 @@ local function ItemTexts()
 	end
 end
 
+-- question failed quest: what does a mob's tooltip still list for a quest the player failed, and does the game still tie the
+-- mob to a quest?
+local LINE = Enum.TooltipDataLineType
+local lastFailed = "" -- the last answer in the log, so the same one is logged once
+local function TargetLines()
+	local data, listed = C_TooltipInfo.GetUnit("target"), {}
+	for _, line in ipairs(data and toolkit.Readable(data.lines) and data.lines or {}) do
+		if not toolkit.Readable(line.type) then
+			table.insert(listed, "hidden")
+		elseif line.type == LINE.QuestTitle then
+			table.insert(listed, "title:" .. toolkit.Describe(line.id))
+		elseif line.type == LINE.QuestPlayer then
+			table.insert(listed, "own:" .. tostring(toolkit.Readable(line.guid) and line.guid == UnitGUID("player")))
+		elseif line.type == LINE.QuestObjective then
+			table.insert(listed, "objective:" .. toolkit.Describe(line.numRequired) .. ":" .. toolkit.Describe(line.completed))
+		end
+	end
+	return table.concat(listed, ",")
+end
+
+local function FailedQuests()
+	local failed = {}
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local questID = C_QuestLog.GetQuestIDForLogIndex(index)
+		if questID and questID > 0 and C_QuestLog.IsFailed(questID) then table.insert(failed, questID) end
+	end
+	local quests, creature, related, listed = table.concat(failed, ","), nil, nil, nil
+	local exists = UnitExists("target")
+	if quests ~= "" and toolkit.Readable(exists) and exists then
+		creature = select(2, toolkit.GUID(UnitGUID("target")))
+		related, listed = toolkit.Describe(C_QuestLog.UnitIsRelatedToActiveQuest("target")), TargetLines()
+	end
+	local answer = quests ~= "" and table.concat({ quests, creature or "-", related or "-", listed or "-" }, " ") or ""
+	if answer == lastFailed then return end
+	lastFailed = answer
+	ns.module.log.working("failed quest", "quests", quests, "creature", creature, "related", related, "listed", listed)
+end
+
 -- Core.lua starts the log with these.
 ns.workingEvents = {
 	PLAYER_ENTERING_WORLD = ItemTexts,
 	QUEST_ACCEPTED = ItemTexts,
+	QUEST_LOG_UPDATE = FailedQuests,
+	PLAYER_TARGET_CHANGED = FailedQuests,
 	QUEST_DATA_LOAD_RESULT = function(questID, success)
 		if sweep and success then sweep.answers["quest" .. questID] = true end
 	end,
