@@ -2,12 +2,12 @@
 
 ## Setup
 
-- Turn on the pre-push hook once per clone: `git config core.hooksPath .githooks`.
 - Copy a build into the game with `scripts/deploy-deck` or `scripts/deploy-mac`, from any checkout or worktree. Never link one.
 
 ## Checks
 
-- `scripts/check` runs the toolkit's shared module check. The pre-push hook and CI run the same.
+- `scripts/check` runs the toolkit's shared module check. CI runs the same.
+- A pre-push hook in the machine's own git config runs it at each push. Run it by hand first where there is none.
 - `tests/drops_spec.lua` loads the addon's real files on the kit's stand-in client. Each spec names the bug or contract it guards.
 
 ## Steam Deck

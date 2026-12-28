@@ -48,4 +48,4 @@ Open an issue on [GitHub](https://github.com/seriouslysean/Buzzbuckle/issues) an
 
 `_forever_\WTF\Account\<account>\SavedVariables\Buzzbuckle.lua`
 
-Part of [Jig Boltgrip's Toolkit](https://github.com/seriouslysean/JigBoltgripToolkit).
+Buzzbuckle is a World of Warcraft Forever addon for marking the mobs and NPCs your quests still need, part of [Jig Boltgrip's Toolkit](https://github.com/seriouslysean/JigBoltgripToolkit).
