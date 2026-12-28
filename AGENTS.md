@@ -81,6 +81,7 @@ Skills are in the toolkit repository, cloned beside the module, at `.claude/skil
 - `tools/quest_drops.py`: The generator; its input is downloaded by hand and not committed
 - `Drops.lua`: The needed creatures, from the seed and the player's own loot; the loot window read
 - `Marks.lua`: The marks on plates and the target frame, and what each unit needs
+- `Tooltip.lua`: The quest lines on a listed mob's tooltip, where the game's names no quest
 - `Troubleshooting.lua`: What only a working build loads: the log's questions, their probes, the test icon and the All Quest Drops read
 - `Art/Icon.tga`: The TOC's `IconTexture`
 - `Libs/JigBoltgripToolkit`: The toolkit's core and `Work.lua`; `Share.lua` is embedded and not loaded; its `tests` folder is the shared checks

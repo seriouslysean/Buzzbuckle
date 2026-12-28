@@ -8,7 +8,8 @@ ignore = { "21./self", "212" }
 read_globals = {
 	"EventUtil", "LibStub", "Enum", "CreateFrame", "CreateUnsecuredFramePool", "C_NamePlate", "NamePlateSetupOptions", "NamePlateConstants", "C_QuestLog", "C_Item", "wipe", "GetNumLootItems", "GetLootSlotInfo", "GetLootSlotLink", "GetLootSourceInfo",
 	"C_TooltipInfo", "IsInGroup", "C_Timer", "TargetFrame", "UnitExists", "UnitGUID", "UnitName", "UnitIsPlayer", "UnitIsGameObject", "UnitIsDead",
-	"UnitIsTapDenied", "UnitCanAttack", "OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION", "UIParent",
+	"UnitIsTapDenied", "UnitCanAttack", "UnitTokenFromGUID", "OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION", "UIParent",
+	"GameTooltip", "TooltipDataProcessor", "NORMAL_FONT_COLOR", "HIGHLIGHT_FONT_COLOR", "GRAY_FONT_COLOR",
 }
 files["tests"] = { std = "+busted", ignore = { "111", "112", "113", "121", "122", "142", "143", "211" } }
 -- undocumented: GetLootSourceInfo, the creature a looted item came from is read from it in play (Drops.lua)
