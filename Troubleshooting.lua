@@ -194,7 +194,8 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tool
 		end
 	end
 end)
-toolkit:PictureWhen(ns.module, { { "tooltip game", "quest tooltip", by = "game" }, { "tooltip ours", "quest tooltip", by = "ours" } })
+toolkit:PictureWhen(ns.module, { { "tooltip game", "quest tooltip", by = "game" }, { "tooltip ours", "quest tooltip", by = "ours" },
+	{ "tooltip ours done", "quest tooltip", by = "ours", done = true } })
 
 -- Core.lua starts the log with these.
 ns.workingEvents = {

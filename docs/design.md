@@ -31,7 +31,8 @@
 - Never post quest progress in chat.
 - Add the quest and its count to the tooltip of a mob that drops an ordinary item, where the game's tooltip names no quest.
   - Match the game's own lines exactly, or add none. Hand the game's function (`ProcessLineData`) the same line types, the game's quest title and its objective text.
-  - Place them last, under the creature type. Seen on a Stormscale Myrmidon (Deck, 2026-12-19).
+  - Place them under the creature type and above the threat line, where the game's are. Read from its lines on creature 2165 (Deck, 2026-12-28).
+  - Draw an open objective in white and a finished one in gray, and list only the ones the mob counts for. The game does so on creatures 2165 and 2183 (Deck, 2026-12-28).
   - Leave out a quest the tooltip names already, and one the player failed.
   - Add none in a group yet. The game names each member there, and how is still to be read.
   - Add none in a dungeon, where the game hides which mob it is.
