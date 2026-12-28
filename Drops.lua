@@ -63,10 +63,10 @@ local function NeedDrops(item, need, mobs)
 end
 
 -- What the marks read of a quest, as one number. How many objectives it lists, which are finished, and whether it failed.
-local function State(questID, objectives)
+local function State(objectives, failed)
 	local state = #objectives
 	for _, objective in ipairs(objectives) do state = state * 2 + (objective.finished and 1 or 0) end
-	return state * 2 + (C_QuestLog.IsFailed(questID) and 1 or 0)
+	return state * 2 + (failed and 1 or 0)
 end
 
 local function SameKeys(a, b)
@@ -122,11 +122,15 @@ function ns.ReadDrops()
 			watched = watched + 1
 			local objectives, short = C_QuestLog.GetQuestObjectives(questID) or {}, false
 			for _, objective in ipairs(objectives) do short = short or objective.type == "item" and not objective.finished end
+			-- Nothing counts for a failed quest until it is taken again. Blizzard's tracker shows "Failed" in place of its
+			-- objectives (Blizzard_ObjectiveTracker/Blizzard_QuestObjectiveTracker.lua, UpdateSingle).
+			local failed = C_QuestLog.IsFailed(questID)
+			short = short and not failed
 			if short then
 				for item, need in pairs(SeedWants(questID)) do NeedDrops(item, need) end
 				for item, drop in pairs(ns.db.drops[questID] or {}) do NeedDrops(item, drop.need, drop.mobs) end
 			end
-			local before, state = states[questID], State(questID, objectives)
+			local before, state = states[questID], State(objectives, failed)
 			if before ~= state then
 				states[questID], changed = state, true
 				if before and short then ReadAgain() end

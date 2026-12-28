@@ -36,7 +36,8 @@ local function Load(quest, looted, item, character)
 	UnitGUID = function() return BODY end
 	UnitName = function() return "Lasher" end
 	UnitCanAttack = function() return true end
-	client.timers = {}
+	client.timers, client.now = {}, 0
+	GetTime = function() return client.now end
 	C_Timer = { After = function(seconds, run) table.insert(client.timers, { seconds = seconds, run = run }) end }
 	local ns = {}
 	for _, file in ipairs(FILES) do assert(loadfile(file))(ADDON, ns) end
@@ -46,6 +47,19 @@ local function Load(quest, looted, item, character)
 	ns.options.chatAlerts = false -- the stand-in client has no item names to say
 	ns.ReadDrops()
 	return ns, client
+end
+
+-- Runs every timer of that many seconds or fewer, then the frame after it.
+local function Pass(client, seconds)
+	client.now = client.now + seconds
+	local waiting = client.timers
+	client.timers = {}
+	for _, timer in ipairs(waiting) do
+		if timer.seconds <= seconds then timer.run() else table.insert(client.timers, timer) end
+	end
+	for _, frame in ipairs(client.frames) do
+		if frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, seconds) end
+	end
 end
 
 describe("a loot window", function()
@@ -100,32 +114,18 @@ describe("the last piece of one item, with another still short", function()
 		C_QuestLog.GetQuestObjectives = function()
 			return { { type = "item", finished = finished }, { type = "item", finished = false } }
 		end
-		local now = 0
-		GetTime = function() return now end
-		-- Runs every timer of that many seconds or fewer, then the frame after it.
-		local function Pass(seconds)
-			now = now + seconds
-			local waiting = client.timers
-			client.timers = {}
-			for _, timer in ipairs(waiting) do
-				if timer.seconds <= seconds then timer.run() else table.insert(client.timers, timer) end
-			end
-			for _, frame in ipairs(client.frames) do
-				if frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, seconds) end
-			end
-		end
 		client.Fire("QUEST_LOG_UPDATE") -- the two objectives, neither finished
-		Pass(0)
-		Pass(1)
-		Pass(0)
+		Pass(client, 0)
+		Pass(client, 1)
+		Pass(client, 0)
 		assert(#client.timers == 0, "nothing waits before the finish")
 		finished = true
 		client.Fire("QUEST_LOG_UPDATE")
-		Pass(0)
+		Pass(client, 0)
 		assert(ns.DropNeeded(MURLOC), "the bags are still one short")
 		eyes = 3
-		Pass(1) -- the wait
-		Pass(0) -- the redraw it asks for
+		Pass(client, 1) -- the wait
+		Pass(client, 0) -- the redraw it asks for
 		assert(not ns.DropNeeded(MURLOC), "the bags hold them all")
 	end)
 end)
@@ -159,6 +159,54 @@ describe("a listed quest under a collapsed header", function()
 		filled = true
 		ns.ReadDrops()
 		assert(ns.DropNeeded(MURLOC), "the quest is found by its ID")
+	end)
+end)
+
+describe("a failed quest", function()
+	-- Regression: a failed quest stays in the log with its objectives unfinished, so its mobs kept their marks.
+	it("marks nothing until it is taken again", function()
+		local STEW, MURLOC = 38, 126 -- Westfall Stew and a creature the seed holds for it
+		local named = { { type = 1, id = NEW }, { type = 3, completed = false, numRequired = NEED } }
+		for _, case in ipairs({ { "drops", STEW, MURLOC, {} }, { "tooltip", NEW, CREATURE, named } }) do
+			local source, quest, creature, lines = unpack(case)
+			local ns, client = Load(quest)
+			ns.UpdateTarget = function() end -- the stand-in client has no scale for the target frame
+			UnitGUID = function() return ("Creature-0-1-1-1-%d-0000000001"):format(creature) end
+			local held, failed = true, false
+			C_TooltipInfo.GetUnit = function() return { lines = held and lines or {} } end
+			C_NamePlate = { GetNamePlates = function() return {} end }
+			IsInGroup = function() return false end -- in a group each quest event may read every mark again
+			C_QuestLog.IsOnQuest = function(id) return held and id == quest end
+			C_QuestLog.GetNumQuestLogEntries = function() if held then return 1, 1 end return 0, 0 end
+			C_QuestLog.IsFailed = function() return failed end
+			local function Marked()
+				client.Fire("QUEST_LOG_UPDATE")
+				Pass(client, 0)
+				assert(#client.errors == 0, client.errors[1])
+				return (ns.Need("target", ns.Creature("target")))
+			end
+			assert(Marked(), source .. ": under way")
+			failed = true
+			assert(not Marked(), source .. ": failed")
+			held, failed = false, false
+			assert(not Marked(), source .. ": abandoned")
+			held = true
+			assert(Marked(), source .. ": taken again")
+		end
+	end)
+
+	-- Contract: a party member's need and another quest's stand, though both share the tooltip with the failed quest.
+	it("leaves its mob marked for a party member and for another quest", function()
+		local FAILED, OTHER = NEW, NEW + 1
+		local short = { type = 3, completed = false, numRequired = NEED }
+		for _, case in ipairs({ { { type = 2, guid = "Player-1-00000002" }, true }, { { type = 1, id = OTHER }, nil } }) do
+			local line, friend = unpack(case)
+			local ns = Load(FAILED)
+			C_QuestLog.IsFailed = function(id) return id == FAILED end
+			C_TooltipInfo.GetUnit = function() return { lines = { { type = 1, id = FAILED }, short, line, short } } end
+			local need, _, _, isFriend = ns.Need("target", ns.Creature("target"))
+			assert(need and isFriend == friend, friend and "party member" or "another quest")
+		end
 	end)
 end)
 

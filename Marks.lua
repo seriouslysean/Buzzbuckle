@@ -124,21 +124,23 @@ local function Fallback(unit, need, needed, friend, friendNeeded)
 end
 
 -- Whether the unit is needed, where that was read, the kind, and whether only a friend needs it. In a group the tooltip
--- names each member over their objectives, the player too. The player's own need always wins.
+-- names each member over their objectives, the player too. The player's own need always wins. A quest the player failed
+-- asks nothing of them, and a friend may still need its mob.
 local function TooltipNeed(unit)
 	local data = C_TooltipInfo.GetUnit(unit)
 	if not data or not toolkit.Readable(data.lines) then return Related(unit) end
-	local player, ours, questID = UnitGUID("player"), true, nil
+	local player, ours, questID, failed = UnitGUID("player"), true, nil, false
 	local need, needed, friend, friendNeeded = false, nil, false, nil
 	for _, line in ipairs(data.lines) do
 		local kind = line.type
 		if not toolkit.Readable(kind) then return Fallback(unit, need, needed, friend, friendNeeded) end
 		if kind == LINE.QuestTitle then
 			questID, ours = line.id, true
+			failed = questID ~= nil and toolkit.Readable(questID) and C_QuestLog.IsFailed(questID)
 		elseif kind == LINE.QuestPlayer then
 			if Hidden(line.guid) then return Fallback(unit, need, needed, friend, friendNeeded) end
 			ours = line.guid == nil or line.guid == player
-		elseif kind == LINE.QuestObjective and (ours or ns.options.markFriends ~= false) then
+		elseif kind == LINE.QuestObjective and not (ours and failed) and (ours or ns.options.markFriends ~= false) then
 			if ours and Hidden(line.completed) then return Fallback(unit, need, needed, friend, friendNeeded) end
 			if ours and line.completed == false then
 				need, needed = true, Stronger(needed, QuestKind(questID, line.numRequired))

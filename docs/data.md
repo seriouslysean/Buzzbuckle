@@ -44,5 +44,7 @@ Learn nothing while the addon is off. Drop at login the quests a newer seed cove
 - An item whose name holds a count of its own, such as "1/2", never fits a quest's text. Reach: no such item is known.
 - A mob that turns into another with the same ID, name and side, with no quest change, keeps its kind's answer. Never seen. Fix on: a report.
 - The client hides every creature ID in a five-player dungeon, and the quest lines with it (1,785 of 1,785 reads, 2026-12). A mark there rests on the game's yes or no and shows the "!". A mob only the drop list knows has no mark. Learning there is untested. It also keeps some nameplates there from addons (400 of the 401 seen, Deck, 2026-12), and those get no mark. Raids and battlegrounds are untested.
+- The game's yes or no does not say which quest it is for, and whether it counts a failed one is not known. Reach: a failed quest's mob where the client hides the quest lines, as in a dungeon. Fix on: a mark there with no other quest that needs the mob.
+- The client does not say that a party member failed a quest, so its mob may keep the faded mark. Never seen. Fix on: a report.
 - The target mark hides when the target reads as dead or unreadable, and shows again only on the next target, quest or unit change. Reach: not seen. Fix on: a live target with no target mark in a log.
 - An enemy's buff icons hang on the same anchor as the plate mark, so the two can overlap. Reach: a needed mob with a buff its nameplate shows. Fix on: a report.
