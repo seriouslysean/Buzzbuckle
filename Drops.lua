@@ -151,19 +151,22 @@ function ns.DropNeeded(id)
 end
 
 -- The quests in the log that ask for something this creature drops, by ID, each with those objectives. A finished one counts,
--- as in the game's own tooltip. An objective names its item in the client's words only.
+-- as in the game's own tooltip. An objective names its item in the client's words only, so a quest waits until the client
+-- has loaded every name: with one missing it would show without that objective.
 function ns.DropObjectives(creature)
 	local quests = {}
 	for questID in pairs(active) do
-		local names = {}
+		local names, loaded = {}, true
 		local function Name(item, mobs)
 			if not (mobs and mobs[creature] or ns.SeedCreatures(item)[creature]) then return end
 			local name = Letters(C_Item.GetItemNameByID(item))
-			if name ~= "" then names[name] = true end
+			if name ~= "" then names[name] = true return end
+			loaded = false
+			C_Item.RequestLoadItemDataByID(item)
 		end
 		for item in pairs(SeedWants(questID)) do Name(item) end
 		for item, drop in pairs(ns.db.drops[questID] or {}) do Name(item, drop.mobs) end
-		if next(names) and C_QuestLog.IsOnQuest(questID) and not C_QuestLog.IsFailed(questID) then
+		if loaded and next(names) and C_QuestLog.IsOnQuest(questID) and not C_QuestLog.IsFailed(questID) then
 			local quest = { id = questID }
 			for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
 				if objective.type == "item" and names[Letters(objective.text)] then table.insert(quest, objective) end
