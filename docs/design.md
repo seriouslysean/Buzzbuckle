@@ -38,6 +38,7 @@
 - Read the unit's tooltip data with `C_TooltipInfo.GetUnit`.
 - Count an objective line with `completed` false as a need.
 - Count an unfinished line under another player's `QuestPlayer` line as a party member's need.
+- Count nothing for a quest the player failed, in the tooltip or the drop list, until it is taken again. Blizzard's tracker shows "Failed" in place of its objectives (`Blizzard_ObjectiveTracker/Blizzard_QuestObjectiveTracker.lua`, `UpdateSingle`).
 - Take its kind from the player's own copy of the quest, finished objectives too. Mark it unsure when the client knows nothing of the quest.
 - Leave out a party member's ordinary-item drops. The client lists nobody for them.
 - Read shown plates again when a party member's quest log or the group changes.
@@ -64,7 +65,7 @@
 - Read one tooltip for each kind of mob, by creature ID, name and whether the player can attack it. Forget every answer when a change a mark depends on comes, and at a loading screen. 81% of 16,342 logged reads were of a kind already read since the last quest change (Deck, 2026-12).
 - Keep no answer read while the client hides the ID or the name, and none that rests on the game's yes or no.
 - Look up the quests with known drops by ID each time the log's length changes and it lists fewer quests than it counts. The log lists none under a collapsed header. Ask then and not at the loading screen, where a first login found none of six new quests and a later one all (Deck, 2026-12-24).
-- Read every mark again on each quest event in a group, since only the tooltips tell what a member needs. The same while the log holds a quest it does not list, under a header collapsed since login.
+- Read every mark again on each quest event in a group with party marks on, since only the tooltips tell what a member needs. The same while the log holds a quest it does not list, under a header collapsed since login.
 
 ## Blizzard's form
 
