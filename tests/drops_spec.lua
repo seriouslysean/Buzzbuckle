@@ -13,8 +13,8 @@ local FILES = { "Libs/LibStub/LibStub.lua", "Libs/AceLocale-3.0/AceLocale-3.0.lu
 	"Locales/enUS.lua", "Core.lua", "Voice.lua", "Settings.lua", "Data/QuestDrops.lua", "Drops.lua", "Marks.lua" }
 
 -- A fresh copy of the addon, on a quest that asks for NEED Dewy Fronds. The loot window holds one item from BODY.
--- character is the save of a character that keeps its own options.
-local function Load(quest, looted, item, character)
+-- character is the save of a character that keeps its own options. collapsed puts the quest under a collapsed header.
+local function Load(quest, looted, item, character, collapsed)
 	rawset(_G, "LibStub", nil) -- a kept kit hands back the last copy's module
 	rawset(_G, "BuzzbuckleDB", nil)
 	rawset(_G, "BuzzbuckleCharDB", character)
@@ -22,7 +22,7 @@ local function Load(quest, looted, item, character)
 	client.unset.BuzzbuckleDB, client.unset.BuzzbuckleCharDB = true, true
 	OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION = "%s (Optional)"
 	C_QuestLog = { IsOnQuest = function(id) return id == quest end, GetNumQuestLogEntries = function() return 1, 1 end,
-		GetQuestIDForLogIndex = function() return quest end, IsFailed = function() return false end,
+		GetQuestIDForLogIndex = function() return collapsed and 0 or quest end, IsFailed = function() return false end,
 		GetQuestObjectives = function()
 			return { { type = "item", text = "0/5 Dewy Frond", numFulfilled = 0, numRequired = NEED, finished = false } }
 		end }
@@ -240,5 +240,36 @@ describe("a mob that turned friendly for a while", function()
 		assert(Icon(friendly, false) == "Crosshair_interact_32", "friendly")
 		assert(Icon(friendly, true) == "Crosshair_Attack_32", "the same mob, hostile again")
 		assert(Icon(other, true) == "Crosshair_pickup_32", "another of its kind")
+	end)
+end)
+
+describe("a quest that never names the item it needs", function()
+	-- Regression: a quest listed only "Mementos buried", so the mobs that drop the mementos had no mark.
+	it("marks the item's mobs until the bags hold what is left to use", function()
+		local QUEST, MEMENTO, RAIDER = 94829, 266148, 256952
+		local ns, client = Load(QUEST, "Farmers' Mementos", MEMENTO)
+		ns.UpdateTarget = function() end -- the stand-in client has no scale for the target frame
+		C_NamePlate = { GetNamePlates = function() return {} end }
+		local held = 0
+		C_Item.GetItemCount = function(item) return item == MEMENTO and held or 0 end
+		C_QuestLog.GetQuestObjectives = function()
+			return { { type = "object", text = "2/5 Mementos buried", numFulfilled = 2, numRequired = 5, finished = false } }
+		end
+		ns.ReadDrops()
+		assert(ns.DropNeeded(RAIDER), "none held, three still to bury")
+		assert(ns.DropObjectives(RAIDER)[1].id == QUEST, "the tooltip names the quest")
+		client.Fire("LOOT_READY")
+		Pass(client, 5) -- a loot window left open a while
+		held = 3
+		client.Fire("LOOT_CLOSED")
+		Pass(client, 1) -- the wait for the bags
+		Pass(client, 0) -- the redraw it asks for
+		assert(not ns.DropNeeded(RAIDER), "the three left are in the bags")
+	end)
+
+	it("marks the mobs with the quest under a collapsed header", function()
+		local QUEST, RAIDER = 94829, 256952
+		local ns, client = Load(QUEST, "Farmers' Mementos", 266148, nil, true)
+		assert(ns.DropNeeded(RAIDER) and #client.errors == 0, "a quest the log counts and does not list")
 	end)
 end)

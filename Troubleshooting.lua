@@ -114,14 +114,19 @@ ns.testIconSection = { heading = "Working Build", place = "working", rows = {
 		} },
 } }
 
--- question item text: is a new quest's item text the item's own name? A learned drop needs that.
-local function ItemTexts()
+-- question objective text: is a new quest's item text the item's own name, as a learned drop needs, and does any other kind of
+-- objective hide an item to collect first? Each is said once a session.
+local toldTexts = {}
+local function ObjectiveTexts()
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(index)
 		if info and not info.isHeader and info.questID and info.questID > ns.QUEST_DROPS.last then
 			for number, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-				if objective.type == "item" then
-					ns.module.log.working("item text", "quest", info.questID, "index", number, "text", (toolkit.Describe(objective.text)))
+				local key = info.questID .. ":" .. number
+				if not toldTexts[key] and toolkit.Readable(objective.text) and objective.text ~= "" then
+					toldTexts[key] = true
+					ns.module.log.working("objective text", "quest", info.questID, "index", number, "type", toolkit.Describe(objective.type),
+						"text", (toolkit.Describe(objective.text)))
 				end
 			end
 		end
@@ -195,14 +200,71 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tool
 	end
 end)
 toolkit:PictureWhen(ns.module, { { "tooltip game", "quest tooltip", by = "game" }, { "tooltip ours", "quest tooltip", by = "ours" },
-	{ "tooltip ours done", "quest tooltip", by = "ours", done = true } })
+	{ "tooltip ours done", "quest tooltip", by = "ours", done = true }, { "mark missed", "mark missed" } })
+
+-- question mark missed: which mobs drop something a quest wants without a mark? Said once a session for each mob and item, with
+-- a picture. "unread" is a mob no mark was asked about, such as one whose plate never showed.
+-- question known drop: how many did the bags hold when a mob Buzzbuckle knows had no mark? Enough of them takes the mark off.
+local lastNeed, missed = {}, {} -- each mob's last answer while alive, by its own GUID, and what is said already
+local Need = ns.Need
+function ns.Need(unit, id, attackable)
+	local need, source, kind, friend = Need(unit, id, attackable)
+	local guid = UnitGUID(unit)
+	if guid and toolkit.Readable(guid) then lastNeed[guid] = need == true and friend ~= true end
+	return need, source, kind, friend
+end
+
+-- The unfinished objectives in the log, as quest:index:type, and the letters each item objective asks for.
+local function OpenObjectives()
+	local open, texts = {}, {}
+	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+		local questID = C_QuestLog.GetQuestIDForLogIndex(index)
+		for number, objective in ipairs(questID and questID > 0 and C_QuestLog.GetQuestObjectives(questID) or {}) do
+			if not objective.finished then
+				table.insert(open, ("%d:%d:%s"):format(questID, number, toolkit.Describe(objective.type)))
+				if objective.type == "item" then texts[ns.Letters(objective.text)] = true end
+			end
+		end
+	end
+	return table.concat(open, ","), texts
+end
+
+local function MissedMarks()
+	if ns.options.enabled == false then return end
+	local open, texts -- read once a window, and only for a mob with no mark
+	for slot = 1, GetNumLootItems() do
+		local _, name, _, _, _, _, questItem, slotQuest, active = GetLootSlotInfo(slot)
+		local link = GetLootSlotLink(slot)
+		local item = link and toolkit.Readable(link) and toolkit.Readable(name) and toolkit.Readable(questItem) and C_Item.GetItemInfoInstant(link)
+		-- The addon leaves out what a vendor sells or most mobs drop.
+		local left = item and not questItem and (ns.QUEST_DROPS.common[item] or ns.QUEST_DROPS.sold[item])
+		local sources = item and not left and { GetLootSourceInfo(slot) } or {}
+		for index = 1, #sources, 2 do
+			local guid = sources[index]
+			local kind, creature = toolkit.GUID(guid)
+			local key = ("%s:%s"):format(tostring(creature), tostring(item))
+			if creature and (kind == "Creature" or kind == "Vehicle") and not lastNeed[guid] and not missed[key] then
+				if not open then open, texts = OpenObjectives() end
+				local named = texts[ns.Letters(name)] == true
+				if (questItem or named) and ns.DropObjectives(creature)[1] then
+					ns.module.log.working("known drop", "creature", creature, "item", item, "held", (C_Item.GetItemCount(item)))
+				elseif questItem or named then
+					missed[key] = true
+					ns.module.log.working("mark missed", "creature", creature, "item", item, "mark", lastNeed[guid] == nil and "unread" or "none",
+						"quest_item", questItem == true, "named", named, "slot_quest", toolkit.Describe(slotQuest), "active", toolkit.Describe(active), "open", open)
+				end
+			end
+		end
+	end
+end
 
 -- Core.lua starts the log with these.
 ns.workingEvents = {
-	PLAYER_ENTERING_WORLD = ItemTexts,
-	QUEST_ACCEPTED = ItemTexts,
+	PLAYER_ENTERING_WORLD = ObjectiveTexts,
+	QUEST_ACCEPTED = ObjectiveTexts,
 	QUEST_LOG_UPDATE = FailedQuests,
 	PLAYER_TARGET_CHANGED = FailedQuests,
+	LOOT_READY = MissedMarks,
 	QUEST_DATA_LOAD_RESULT = function(questID, success)
 		if sweep and success then sweep.answers["quest" .. questID] = true end
 	end,
