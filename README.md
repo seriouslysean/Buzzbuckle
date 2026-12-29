@@ -1,6 +1,6 @@
 # Buzzbuckle
 
-Sick of smashing mobs that might not have what your quest needs? Buzzbuckle tunes in and lets you know.
+Sick of smashing mobs that might not have what your quest needs? Buzzbuckle tunes in and marks the ones that do.
 
 > The name's Jig Boltgrip! When something bugs me, I make a gadget for it. Why, you ask? It's simple. I may be smart, but I'm a warrior at heart. Every second saved is another for smashing!
 >
