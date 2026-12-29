@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- Twilight Raiders now have their mark for the quest What We Lost
+- Twilight Raiders now have their mark for the quest "What We Lost"
 
 ## v0.1.0-beta.2 (2026-12-26)
 
