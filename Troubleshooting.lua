@@ -204,43 +204,53 @@ toolkit:PictureWhen(ns.module, { { "tooltip game", "quest tooltip", by = "game" 
 
 -- question mark missed: which mobs drop something a quest wants without a mark? Said once a session for each mob and item, with
 -- a picture. "unread" is a mob no mark was asked about, such as one whose plate never showed.
-local lastNeed, missed = {}, {} -- creature ID to its last answer while alive, and what is said already
+-- question known drop: how many did the bags hold when a mob Buzzbuckle knows had no mark? Enough of them takes the mark off.
+local lastNeed, missed = {}, {} -- each mob's last answer while alive, by its own GUID, and what is said already
 local Need = ns.Need
 function ns.Need(unit, id, attackable)
 	local need, source, kind, friend = Need(unit, id, attackable)
-	if id then lastNeed[id] = need == true and friend ~= true end
+	local guid = UnitGUID(unit)
+	if guid and toolkit.Readable(guid) then lastNeed[guid] = need == true and friend ~= true end
 	return need, source, kind, friend
 end
 
--- The unfinished objectives in the log, as quest:index:type, and whether one of them names the item.
-local function OpenObjectives(name)
-	local open, named = {}, false
+-- The unfinished objectives in the log, as quest:index:type, and the letters each item objective asks for.
+local function OpenObjectives()
+	local open, texts = {}, {}
 	for index = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local questID = C_QuestLog.GetQuestIDForLogIndex(index)
 		for number, objective in ipairs(questID and questID > 0 and C_QuestLog.GetQuestObjectives(questID) or {}) do
 			if not objective.finished then
 				table.insert(open, ("%d:%d:%s"):format(questID, number, toolkit.Describe(objective.type)))
-				named = named or objective.type == "item" and toolkit.Readable(objective.text) and objective.text:find(name, 1, true) ~= nil
+				if objective.type == "item" then texts[ns.Letters(objective.text)] = true end
 			end
 		end
 	end
-	return table.concat(open, ","), named
+	return table.concat(open, ","), texts
 end
 
 local function MissedMarks()
 	if ns.options.enabled == false then return end
+	local open, texts -- read once a window, and only for a mob with no mark
 	for slot = 1, GetNumLootItems() do
 		local _, name, _, _, _, _, questItem, slotQuest, active = GetLootSlotInfo(slot)
 		local link = GetLootSlotLink(slot)
-		if link and toolkit.Readable(link) and toolkit.Readable(name) and toolkit.Readable(questItem) then
-			local item, sources = C_Item.GetItemInfoInstant(link), { GetLootSourceInfo(slot) }
-			local open, named = OpenObjectives(name)
-			for index = 1, (questItem or named) and #sources or 0, 2 do
-				local kind, creature = toolkit.GUID(sources[index])
-				local key = ("%s:%s"):format(tostring(creature), tostring(item))
-				if creature and (kind == "Creature" or kind == "Vehicle") and not lastNeed[creature] and not missed[key] then
+		local item = link and toolkit.Readable(link) and toolkit.Readable(name) and toolkit.Readable(questItem) and C_Item.GetItemInfoInstant(link)
+		-- The addon leaves out what a vendor sells or most mobs drop.
+		local left = item and not questItem and (ns.QUEST_DROPS.common[item] or ns.QUEST_DROPS.sold[item])
+		local sources = item and not left and { GetLootSourceInfo(slot) } or {}
+		for index = 1, #sources, 2 do
+			local guid = sources[index]
+			local kind, creature = toolkit.GUID(guid)
+			local key = ("%s:%s"):format(tostring(creature), tostring(item))
+			if creature and (kind == "Creature" or kind == "Vehicle") and not lastNeed[guid] and not missed[key] then
+				if not open then open, texts = OpenObjectives() end
+				local named = texts[ns.Letters(name)] == true
+				if (questItem or named) and ns.DropObjectives(creature)[1] then
+					ns.module.log.working("known drop", "creature", creature, "item", item, "held", (C_Item.GetItemCount(item)))
+				elseif questItem or named then
 					missed[key] = true
-					ns.module.log.working("mark missed", "creature", creature, "item", item, "mark", lastNeed[creature] == nil and "unread" or "none",
+					ns.module.log.working("mark missed", "creature", creature, "item", item, "mark", lastNeed[guid] == nil and "unread" or "none",
 						"quest_item", questItem == true, "named", named, "slot_quest", toolkit.Describe(slotQuest), "active", toolkit.Describe(active), "open", open)
 				end
 			end

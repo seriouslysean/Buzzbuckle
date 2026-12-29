@@ -10,8 +10,8 @@ The order is the game's own data, then the seed, then the player's own loot.
   - Measured on the Mac in LuaJIT, 2026-12-12: 27 KB of memory, against 174 KB as tables.
 - Steps: `steps` in `Drops.lua`, kept by hand. A quest can want an item for an objective that never names it, such as mementos to bury. The client then names no quest on the item's mobs, and no text fits the loot. Each row holds the quest, the item, the objective that uses it up and the mobs.
   - The mobs come from the client's own creature record, which lists the quest items a mob drops (`creaturecache.wdb`). An addon cannot read it.
-  - A mob is marked while the bags hold fewer than are left to use. No quest event follows the loot, so the loot window asks for one more read.
-  - A working build logs `mark missed` for a quest drop from a mob with no mark, which is how the next row is found.
+  - A mob is marked while the bags hold fewer than are left to use. No quest event follows the loot, so the loot window asks for one more read as it closes.
+  - A working build logs `mark missed` for a quest drop from a mob with no mark, which is how the next row is found. For a mob it knows, it logs `known drop` with how many the bags held.
 - Learned: `BuzzbuckleDB.drops[quest ID][item ID]`, account-wide, for quests newer than the seed's last (`last`).
   - `need`: how many the quest asks for.
   - `mobs[creature ID]`: true for each kind of mob whose loot window held the item.

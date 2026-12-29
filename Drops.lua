@@ -48,6 +48,8 @@ local function Letters(text)
 	return (text:gsub("%d+/%d+", "", 1):gsub("\239\188\154", ""):gsub("\194\160", ""):gsub("[%s%p]", ""))
 end
 
+ns.Letters = Letters -- the test build's own look at the loot (Troubleshooting.lua)
+
 -- Creature ID to true, for what the seed says drops an item.
 function ns.SeedCreatures(item)
 	local creatures = seedCreatures[item]
@@ -92,8 +94,10 @@ local function FindKnown()
 		local questID = tonumber(id)
 		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
 	end
-	for questID in pairs(ns.db.drops) do
-		if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+	for _, known in ipairs({ ns.db.drops, steps }) do
+		for questID in pairs(known) do
+			if C_QuestLog.IsOnQuest(questID) then active[questID] = true end
+		end
 	end
 end
 FindKnown = toolkit:Timed(ns.module, "find known", FindKnown)
@@ -235,13 +239,14 @@ local function Learn(want, item, creature, guid)
 	ns.RefreshLater()
 end
 
--- No quest event follows a step's item into the bags, so its loot asks for the read that takes the marks off after the last one.
-local function StepLooted()
+-- No quest event follows a step's item into the bags, so a loot window that held one asks for a read once it closes.
+local stepLoot = false
+local function FindStepLoot()
 	for questID in pairs(active) do
 		for _, step in ipairs(steps[questID] or {}) do
 			for slot = 1, GetNumLootItems() do
 				local link = GetLootSlotLink(slot)
-				if link and toolkit.Readable(link) and C_Item.GetItemInfoInstant(link) == step.item then return ReadAgain() end
+				if link and toolkit.Readable(link) and C_Item.GetItemInfoInstant(link) == step.item then stepLoot = true return end
 			end
 		end
 	end
@@ -252,7 +257,7 @@ end
 -- changes nothing.
 local function ReadLoot()
 	if ns.options.enabled == false then return end
-	StepLooted()
+	FindStepLoot()
 	local open = OpenWants()
 	if not open then return end
 	for slot = 1, GetNumLootItems() do
@@ -276,6 +281,10 @@ end
 toolkit:EventFrame(ns.module, {
 	-- Auto loot can raise it and no LOOT_OPENED. It comes before the item reaches the bags.
 	LOOT_READY = ReadLoot,
+	LOOT_CLOSED = function()
+		if stepLoot then ReadAgain() end
+		stepLoot = false
+	end,
 	QUEST_ACCEPTED = Remember,
 	QUEST_WATCH_UPDATE = Remember,
 })
