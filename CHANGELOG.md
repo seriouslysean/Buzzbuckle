@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.0-beta.3 (2026-12-29)
+
+### Added
+
+- When a mob drops an ordinary item your quest needs, its tooltip now shows the quest and your count, as the game does for other quest mobs
+
+### Fixed
+
+- Twilight Raiders now have their mark for the quest What We Lost
+
 ## v0.1.0-beta.2 (2026-12-26)
 
 ### Changed
