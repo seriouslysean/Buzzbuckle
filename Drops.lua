@@ -5,6 +5,11 @@ local toolkit = ns.toolkit
 -- those for every quest up to its last. The player's own loot teaches the newer quests (docs/data.md).
 
 local seed = ns.QUEST_DROPS
+-- Quest-bound items a quest needs for an objective that never names them, so the client names no quest on their mobs and a
+-- loot window has no text to fit. By quest, with the objective each one is used up on (docs/data.md, "Quest drops").
+local steps = {
+	[94829] = { { item = 266148, objective = 1, mobs = { [256952] = true } } }, -- Farmers' Mementos to bury, from Twilight Raiders
+}
 local active = {} -- quest ID to true, for the quests in the log
 local needed, neededBefore = {}, {} -- creature ID to true, for the items still short, now and at the read before
 local states = {} -- quest ID to what the marks read of it, as last read
@@ -130,6 +135,10 @@ function ns.ReadDrops()
 				for item, need in pairs(SeedWants(questID)) do NeedDrops(item, need) end
 				for item, drop in pairs(ns.db.drops[questID] or {}) do NeedDrops(item, drop.need, drop.mobs) end
 			end
+			for _, step in ipairs(not failed and steps[questID] or {}) do
+				local use = objectives[step.objective]
+				if use and not use.finished then NeedDrops(step.item, use.numRequired - use.numFulfilled, step.mobs) end
+			end
 			local before, state = states[questID], State(objectives, failed)
 			if before ~= state then
 				states[questID], changed = state, true
@@ -166,10 +175,12 @@ function ns.DropObjectives(creature)
 		end
 		for item in pairs(SeedWants(questID)) do Name(item) end
 		for item, drop in pairs(ns.db.drops[questID] or {}) do Name(item, drop.mobs) end
-		if loaded and next(names) and C_QuestLog.IsOnQuest(questID) and not C_QuestLog.IsFailed(questID) then
+		local used = {} -- the objectives a step's item goes to
+		for _, step in ipairs(steps[questID] or {}) do used[step.objective] = step.mobs[creature] end
+		if loaded and (next(names) or next(used)) and C_QuestLog.IsOnQuest(questID) and not C_QuestLog.IsFailed(questID) then
 			local quest = { id = questID }
-			for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
-				if objective.type == "item" and names[Letters(objective.text)] then table.insert(quest, objective) end
+			for index, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+				if used[index] or objective.type == "item" and names[Letters(objective.text)] then table.insert(quest, objective) end
 			end
 			if quest[1] then table.insert(quests, quest) end
 		end
@@ -224,11 +235,25 @@ local function Learn(want, item, creature, guid)
 	ns.RefreshLater()
 end
 
+-- No quest event follows a step's item into the bags, so its loot asks for the read that takes the marks off after the last one.
+local function StepLooted()
+	for questID in pairs(active) do
+		for _, step in ipairs(steps[questID] or {}) do
+			for slot = 1, GetNumLootItems() do
+				local link = GetLootSlotLink(slot)
+				if link and toolkit.Readable(link) and C_Item.GetItemInfoInstant(link) == step.item then return ReadAgain() end
+			end
+		end
+	end
+end
+
 -- The loot window names an item, its ID and the bodies it came from, and a new quest's text names the item. Both names are the
 -- client's own, so every language works. The client links a quest-bound item to its mobs itself. A second read of one window
 -- changes nothing.
 local function ReadLoot()
-	local open = ns.options.enabled ~= false and OpenWants()
+	if ns.options.enabled == false then return end
+	StepLooted()
+	local open = OpenWants()
 	if not open then return end
 	for slot = 1, GetNumLootItems() do
 		local _, name, _, _, _, _, questItem = GetLootSlotInfo(slot)

@@ -8,6 +8,10 @@ The order is the game's own data, then the seed, then the player's own loot.
   - `sold` lists the items a vendor sells without a limited supply that a quest asks for or a mob drops (175). They are never learned or marked.
   - It is text. `Drops.lua` unpacks the rows of the quests in the log and drops them when the quest goes.
   - Measured on the Mac in LuaJIT, 2026-12-12: 27 KB of memory, against 174 KB as tables.
+- Steps: `steps` in `Drops.lua`, kept by hand. A quest can want an item for an objective that never names it, such as mementos to bury. The client then names no quest on the item's mobs, and no text fits the loot. Each row holds the quest, the item, the objective that uses it up and the mobs.
+  - The mobs come from the client's own creature record, which lists the quest items a mob drops (`creaturecache.wdb`). An addon cannot read it.
+  - A mob is marked while the bags hold fewer than are left to use. No quest event follows the loot, so the loot window asks for one more read.
+  - A working build logs `mark missed` for a quest drop from a mob with no mark, which is how the next row is found.
 - Learned: `BuzzbuckleDB.drops[quest ID][item ID]`, account-wide, for quests newer than the seed's last (`last`).
   - `need`: how many the quest asks for.
   - `mobs[creature ID]`: true for each kind of mob whose loot window held the item.
@@ -40,7 +44,7 @@ Learn nothing while the addon is off. Drop at login the quests a newer seed cove
 - An item only a new Forever vendor sells can be learned as a drop. Reach: such an item that also drops, in a new quest. Never seen. Fix on: a report.
 - A pickpocketed or skinned item may teach its mob as a drop. Reach: a new quest for such an item. Not tested.
 - The quest log hides quests under a header collapsed since login. A new quest there with no learned drop is first seen when its count rises, so its first loot teaches nothing. A quest that asks for one item is finished by then, so it never teaches. Fix on: a missed drop in a log.
-- A quest-bound item the client fails to link is never learned. In WotLK sniff data 16 of 753 are unlinked. Never seen on Forever. Fix on: a needed mob with no mark whose item is quest-bound.
+- A quest-bound item the client fails to link is never learned, since the loot window does not say which quest wants it. In WotLK sniff data 16 of 753 are unlinked. Seen once on Forever (quest 94829, Deck, 2026-12), and listed as a step. Fix on: a `mark missed` line, which gets a step.
 - An item whose name holds a count of its own, such as "1/2", never fits a quest's text. Reach: no such item is known.
 - A mob that turns into another with the same ID, name and side, with no quest change, keeps its kind's answer. Never seen. Fix on: a report.
 - The client hides every creature ID in a five-player dungeon, and the quest lines with it (1,785 of 1,785 reads, 2026-12). A mark there rests on the game's yes or no and shows the "!". A mob only the drop list knows has no mark. Learning there is untested. It also keeps some nameplates there from addons (400 of the 401 seen, Deck, 2026-12), and those get no mark. Raids and battlegrounds are untested.

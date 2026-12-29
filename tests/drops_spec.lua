@@ -242,3 +242,26 @@ describe("a mob that turned friendly for a while", function()
 		assert(Icon(other, true) == "Crosshair_pickup_32", "another of its kind")
 	end)
 end)
+
+describe("a quest that never names the item it needs", function()
+	-- Regression: a quest listed only "Mementos buried", so the mobs that drop the mementos had no mark.
+	it("marks the item's mobs until the bags hold what is left to use", function()
+		local QUEST, MEMENTO, RAIDER = 94829, 266148, 256952
+		local ns, client = Load(QUEST, "Farmers' Mementos", MEMENTO)
+		ns.UpdateTarget = function() end -- the stand-in client has no scale for the target frame
+		C_NamePlate = { GetNamePlates = function() return {} end }
+		local held = 0
+		C_Item.GetItemCount = function(item) return item == MEMENTO and held or 0 end
+		C_QuestLog.GetQuestObjectives = function()
+			return { { type = "object", text = "2/5 Mementos buried", numFulfilled = 2, numRequired = 5, finished = false } }
+		end
+		ns.ReadDrops()
+		assert(ns.DropNeeded(RAIDER), "none held, three still to bury")
+		assert(ns.DropObjectives(RAIDER)[1].id == QUEST, "the tooltip names the quest")
+		client.Fire("LOOT_READY")
+		held = 3
+		Pass(client, 1) -- the wait for the bags
+		Pass(client, 0) -- the redraw it asks for
+		assert(not ns.DropNeeded(RAIDER), "the three left are in the bags")
+	end)
+end)
